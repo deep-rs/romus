@@ -21,6 +21,7 @@ use crate::{
     state::QueueOrigin,
     ui::{
         cover,
+        feedback,
         icons::IconName,
         strings, theme,
         track_list::{
@@ -331,6 +332,46 @@ impl AlbumsPage {
         cx.notify();
     }
 
+    fn toggle_favorite(&mut self, id: String, favorite: bool, cx: &mut Context<Self>) {
+        let Ok(api) = library_api(cx) else {
+            feedback::error(tr("Library unavailable", "曲库不可用"), cx);
+            return;
+        };
+        let request = Tokio::spawn(cx, async move {
+            api.set_album_favorite(&id, favorite).await
+        });
+        cx.spawn(async move |this, cx| {
+            let result = request.await;
+            let Some(this) = this.upgrade() else {
+                return;
+            };
+            this.update(cx, |page, cx| {
+                match result {
+                    Ok(Ok(album)) => {
+                        if let AlbumsView::Detail {
+                            album: current, ..
+                        } = &mut page.view
+                        {
+                            *current = Some(album);
+                        }
+                        feedback::success(
+                            if favorite {
+                                tr("Added to favorites", "已收藏")
+                            } else {
+                                tr("Removed from favorites", "已取消收藏")
+                            },
+                            cx,
+                        );
+                        cx.notify();
+                    }
+                    Ok(Err(error)) => feedback::error(error.user_message(), cx),
+                    Err(error) => feedback::error(error.to_string(), cx),
+                }
+            });
+        })
+        .detach();
+    }
+
     fn filter_edit(&self, cx: &mut Context<Self>) -> AnyElement {
         crate::ui::play_controls::filter_edit(&self.filter_input, cx)
     }
@@ -563,6 +604,42 @@ impl AlbumsPage {
             Rc::new(move |track| covers.get(&track.id).cloned())
         };
 
+        let favorite = album.as_ref().is_some_and(|album| album.favorite);
+        let favorite_button = album.as_ref().map(|_| {
+            let page = cx.entity().downgrade();
+            let album_id = id.clone();
+            let color = if favorite {
+                theme::accent(p)
+            } else {
+                theme::muted(p)
+            };
+            widgets::icon_button(
+                "album-favorite",
+                IconName::Star,
+                18.,
+                color,
+                theme::hover_background(p),
+                move |_, _, cx| {
+                    if let Some(page) = page.upgrade() {
+                        page.update(cx, |page, cx| {
+                            page.toggle_favorite(album_id.clone(), !favorite, cx)
+                        });
+                    }
+                },
+            )
+            .into_any_element()
+        });
+        let mut actions = vec![
+            dtk_gpui::widgets::PushButton::suggest("album-play", tr("Play", "播放"))
+                .disabled(tracks.is_empty())
+                .on_click(play_all)
+                .into_any_element(),
+        ];
+        if let Some(favorite_button) = favorite_button {
+            actions.push(favorite_button);
+        }
+        actions.push(mode_button);
+        actions.push(columns_button);
         let header = widgets::detail_header_with_meta(
             p,
             artwork.clone(),
@@ -571,14 +648,7 @@ impl AlbumsPage {
             (!artist.is_empty()).then_some(artist),
             None,
             Some(meta),
-            vec![
-                dtk_gpui::widgets::PushButton::suggest("album-play", tr("Play", "播放"))
-                    .disabled(tracks.is_empty())
-                    .on_click(play_all)
-                    .into_any_element(),
-                mode_button,
-                columns_button,
-            ],
+            actions,
         );
 
         let body: AnyElement = if loading {
@@ -617,7 +687,6 @@ impl AlbumsPage {
             .into_any_element()
         };
 
-        let _ = id;
         widgets::detail_page_with_trailing(
             "album-detail-scroll",
             p,

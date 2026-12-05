@@ -12,6 +12,7 @@ pub enum Page {
     Album(SharedString),
     Songs,
     PlayLists(PlayList),
+    Favorites,
     Online,
     OnlinePlaylist(SharedString),
     OnlineSaved,

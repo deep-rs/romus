@@ -2,6 +2,10 @@
 # 界面语言："auto" 跟随系统，也可强制指定 "en" 或 "zh-CN"。
 language = "auto"
 
+# Recent search terms shown under the search box, most recent first.
+# 搜索框下展示的最近搜索词，最新的在前；由应用自动写入。
+# search_history = ["Miles Davis", "Kind of Blue"]
+
 # Color scheme: "auto" follows the DTK/system palette, or force "light" / "dark".
 # 配色："auto" 跟随 DTK/系统，也可强制指定 "light" 或 "dark"。
 theme = "auto"

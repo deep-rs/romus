@@ -21,6 +21,7 @@ use crate::{
     },
     state::QueueOrigin,
     ui::{
+        feedback,
         icons::IconName,
         menu, strings, theme,
         track_list::{
@@ -214,6 +215,42 @@ impl PlaylistsPage {
     fn toggle_column(&mut self, column: TrackColumn, cx: &mut Context<Self>) {
         self.columns.toggle(column);
         cx.notify();
+    }
+
+    fn toggle_favorite(&mut self, id: String, favorite: bool, cx: &mut Context<Self>) {
+        let Ok(api) = playlists_api(cx) else {
+            feedback::error(
+                tr("Playlists unavailable", "播放列表不可用"),
+                cx,
+            );
+            return;
+        };
+        let request = Tokio::spawn(cx, async move { api.set_favorite(&id, favorite).await });
+        cx.spawn(async move |this, cx| {
+            let result = request.await;
+            let Some(this) = this.upgrade() else {
+                return;
+            };
+            this.update(cx, |page, cx| match result {
+                Ok(Ok(response)) => {
+                    if let Some(detail) = &mut page.detail {
+                        detail.playlist.favorite = response.favorite;
+                    }
+                    feedback::success(
+                        if favorite {
+                            tr("Added to favorites", "已收藏")
+                        } else {
+                            tr("Removed from favorites", "已取消收藏")
+                        },
+                        cx,
+                    );
+                    cx.notify();
+                }
+                Ok(Err(error)) => feedback::error(error.user_message(), cx),
+                Err(error) => feedback::error(error.to_string(), cx),
+            });
+        })
+        .detach();
     }
 
     fn filter_edit(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -510,6 +547,42 @@ impl PlaylistsPage {
                 .and_then(|track| self.services.artwork.read(cx).image(track))
         });
 
+        let favorite_button = self.selected_id.as_ref().map(|id| {
+            let page = cx.entity().downgrade();
+            let playlist_id = id.clone();
+            let favorite = playlist.favorite;
+            let color = if favorite {
+                theme::accent(p)
+            } else {
+                theme::muted(p)
+            };
+            widgets::icon_button(
+                "playlist-favorite",
+                IconName::Star,
+                18.,
+                color,
+                theme::hover_background(p),
+                move |_, _, cx| {
+                    if let Some(page) = page.upgrade() {
+                        page.update(cx, |page, cx| {
+                            page.toggle_favorite(playlist_id.clone(), !favorite, cx)
+                        });
+                    }
+                },
+            )
+            .into_any_element()
+        });
+        let mut actions = vec![
+            dtk_gpui::widgets::PushButton::suggest("playlist-play", tr("Play", "播放"))
+                .disabled(tracks.is_empty())
+                .on_click(play_all)
+                .into_any_element(),
+        ];
+        if let Some(favorite_button) = favorite_button {
+            actions.push(favorite_button);
+        }
+        actions.push(mode_button);
+        actions.push(columns_button);
         let header = widgets::detail_header_with_meta(
             p,
             hero_artwork,
@@ -518,14 +591,7 @@ impl PlaylistsPage {
             None,
             description.map(SharedString::from),
             Some(meta),
-            vec![
-                dtk_gpui::widgets::PushButton::suggest("playlist-play", tr("Play", "播放"))
-                    .disabled(tracks.is_empty())
-                    .on_click(play_all)
-                    .into_any_element(),
-                mode_button.into_any_element(),
-                columns_button.into_any_element(),
-            ],
+            actions,
         );
 
         let table = TrackTable::new(

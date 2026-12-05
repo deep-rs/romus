@@ -95,6 +95,12 @@ pub struct OnlineTrackInfo {
     pub artist: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub album: Option<String>,
+    /// NetEase style tags, when the album exposes them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub genre: Option<String>,
+    /// NetEase release year, kept so downloaded rows can show it offline.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub release_year: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub duration_ms: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -144,6 +150,8 @@ pub struct AlbumResponse {
     pub track_count: i64,
     pub duration_ms: i64,
     pub artwork_url: Option<String>,
+    #[serde(default)]
+    pub favorite: bool,
     pub created_at: i64,
     pub updated_at: i64,
 }

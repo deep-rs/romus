@@ -673,11 +673,11 @@ pub fn track_for_song(song: &OnlineSong, persist: bool, liked: bool) -> TrackRes
         artist: Some(artist.clone()),
         album_artist: Some(artist),
         album: song.album_name().map(str::to_owned),
-        genre: None,
+        genre: song.genre(),
         composer: None,
         track_number: None,
         disc_number: None,
-        release_year: None,
+        release_year: song.release_year(),
         content_type: "audio/mpeg".to_owned(),
         container: "online".to_owned(),
         codec: "online".to_owned(),
@@ -697,6 +697,8 @@ pub fn track_for_song(song: &OnlineSong, persist: bool, liked: bool) -> TrackRes
             title: Some(title),
             artist: Some(song.artist_names()),
             album: song.album_name().map(str::to_owned),
+            genre: song.genre(),
+            release_year: song.release_year(),
             duration_ms: song.duration_millis(),
             cover_url: song.cover_url().map(str::to_owned),
             persist,
@@ -843,5 +845,23 @@ mod tests {
             ..OnlineTrackInfo::default()
         };
         assert_eq!(library_file_name(&info, "mp3"), "X_Y - A_B_ C_ [42].mp3");
+    }
+
+    #[test]
+    fn online_track_rows_carry_release_year_and_album_tags() {
+        let song: OnlineSong = serde_json::from_value(serde_json::json!({
+            "id": 7i64,
+            "name": "Track",
+            "publishTime": 1730736000000i64,
+            "ar": [{ "id": 3, "name": "Artist" }],
+            "al": { "id": 4, "name": "Album", "tags": "流行,摇滚" },
+        }))
+        .expect("song");
+        let track = track_for_song(&song, true, false);
+        assert_eq!(track.genre.as_deref(), Some("流行 / 摇滚"));
+        assert_eq!(track.release_year, Some(2024));
+        let online = track.online.expect("online info");
+        assert_eq!(online.genre.as_deref(), Some("流行 / 摇滚"));
+        assert_eq!(online.release_year, Some(2024));
     }
 }

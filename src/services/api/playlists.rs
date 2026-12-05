@@ -39,6 +39,8 @@ pub struct PlaylistResponse {
     pub track_count: i64,
     pub duration_ms: i64,
     pub cover_url: Option<String>,
+    #[serde(default)]
+    pub favorite: bool,
     pub created_at: i64,
     pub updated_at: i64,
 }

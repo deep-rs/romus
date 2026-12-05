@@ -1033,13 +1033,30 @@ impl Render for SettingsPage {
                     .child(
                         div()
                             .flex()
-                            .flex_col()
-                            .gap(px(6.))
-                            .child(widgets::page_title(&p, tr("Settings", "设置")))
-                            .child(widgets::page_subtitle(
-                                &p,
-                                tr("Personalize Romus", "个性化 Romus"),
-                            )),
+                            .items_start()
+                            .justify_between()
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap(px(6.))
+                                    .child(widgets::page_title(&p, tr("Settings", "设置")))
+                                    .child(widgets::page_subtitle(
+                                        &p,
+                                        tr("Personalize Romus", "个性化 Romus"),
+                                    )),
+                            )
+                            .child({
+                                let services = services.clone();
+                                widgets::icon_button(
+                                    "settings-close",
+                                    IconName::X,
+                                    18.,
+                                    theme::text(&p),
+                                    theme::hover_background(&p),
+                                    move |_, _, cx| services.go_back(cx),
+                                )
+                            }),
                     )
                     .child(theme_card)
                     .child(player_theme_card)

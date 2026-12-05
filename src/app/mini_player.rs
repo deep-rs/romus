@@ -841,6 +841,53 @@ fn set_always_on_top(window: &mut Window, pinned: bool) {
 #[cfg(not(target_os = "linux"))]
 fn set_always_on_top(_window: &mut Window, _pinned: bool) {}
 
+/// Removes the window-manager title bar from the floating player.
+///
+/// GPUI only sends the "no decorations" Motif hint when it detects client-side
+/// decoration support, which some X11 desktops (for example DDE/KWin) do not
+/// advertise because `_GTK_FRAME_EXTENTS` is missing from `_NET_SUPPORTED`.
+/// The mini player draws no title bar of its own, so ask the WM directly.
+#[cfg(target_os = "linux")]
+fn set_undecorated(window: &mut Window) {
+    use raw_window_handle::RawWindowHandle;
+    use xcb::{XidNew, x};
+
+    let Ok(handle) = raw_window_handle::HasWindowHandle::window_handle(window) else {
+        return;
+    };
+    let RawWindowHandle::Xcb(handle) = handle.as_raw() else {
+        return;
+    };
+    let window_id = handle.window.get();
+
+    let result: anyhow::Result<()> = (|| {
+        let (connection, _) = xcb::Connection::connect(None)?;
+        let atom_cookie = connection.send_request(&x::InternAtom {
+            only_if_exists: false,
+            name: b"_MOTIF_WM_HINTS",
+        });
+        let motif = connection.wait_for_reply(atom_cookie)?.atom();
+        // MWM_HINTS_DECORATIONS with a zero decoration mask: no WM frame.
+        let hints = [1_u32 << 1, 0, 0, 0, 0];
+        let cookie = connection.send_request_checked(&x::ChangeProperty {
+            mode: x::PropMode::Replace,
+            window: x::Window::new(window_id),
+            property: motif,
+            r#type: motif,
+            data: &hints,
+        });
+        connection.check_request(cookie)?;
+        connection.flush()?;
+        Ok(())
+    })();
+    if let Err(error) = result {
+        log::warn!("unable to remove the mini player window frame: {error:#}");
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn set_undecorated(_window: &mut Window) {}
+
 /// Opens the floating player next to the bottom edge of the current display.
 pub fn open(
     shell: Entity<Shell>,
@@ -876,6 +923,7 @@ pub fn open(
         },
         move |window, cx| {
             window.set_window_title("Romus");
+            set_undecorated(window);
             let shell_for_close = shell.clone();
             window.on_window_should_close(cx, move |_, cx| {
                 // The restore path clears the handle before removing the

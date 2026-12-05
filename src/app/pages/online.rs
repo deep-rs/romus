@@ -502,9 +502,13 @@ fn online_track_menu(
                 let service = online::shared();
                 let page = page.clone();
                 let track = like_track.clone();
+                // NetEase I/O must run on the Tokio runtime; awaiting reqwest
+                // on GPUI's foreground executor panics without a reactor.
+                let request =
+                    Tokio::spawn(cx, async move { service.like(id, !liked).await });
                 let task = cx.spawn(async move |cx: &mut gpui_kit::AsyncApp| {
-                    match service.like(id, !liked).await {
-                        Ok(()) => {
+                    match request.await {
+                        Ok(Ok(())) => {
                             let _ = page.update(cx, |page, cx| {
                                 page.refresh_current(cx);
                             });
@@ -520,8 +524,11 @@ fn online_track_menu(
                                 );
                             });
                         }
-                        Err(error) => {
+                        Ok(Err(error)) => {
                             cx.update(|cx| feedback::error(friendly_error(&error), cx));
+                        }
+                        Err(error) => {
+                            cx.update(|cx| feedback::error(error.to_string(), cx));
                         }
                     }
                 });
@@ -896,6 +903,72 @@ impl OnlinePage {
             Rc::new(move |track| covers.get(&track.id).cloned())
         };
 
+        let collected = playlist.subscribed || online::shared().is_saved_playlist(playlist.id);
+        let collect_button = self.account.as_ref().map(|_| {
+            let page = cx.entity().downgrade();
+            let playlist_id = playlist.id;
+            let next = !collected;
+            widgets::text_button(
+                "online-playlist-collect",
+                if collected {
+                    tr("Collected", "已收藏")
+                } else {
+                    tr("Collect", "收藏")
+                },
+                p,
+                move |_, _, cx| {
+                    let service = online::shared();
+                    let page = page.clone();
+                    // Run the subscription write on the Tokio runtime for the
+                    // same reason as the like action above.
+                    let request = Tokio::spawn(
+                        cx,
+                        async move { service.subscribe_playlist(playlist_id, next).await },
+                    );
+                    let task = cx.spawn(async move |cx: &mut gpui_kit::AsyncApp| {
+                        match request.await {
+                            Ok(Ok(())) => {
+                                let _ = page.update(cx, |page, cx| {
+                                    if let Some(playlist) = &mut page.playlist {
+                                        playlist.subscribed = next;
+                                    }
+                                    cx.notify();
+                                });
+                                cx.update(|cx| {
+                                    feedback::success(
+                                        if next {
+                                            tr("Added to favorites", "已收藏")
+                                        } else {
+                                            tr("Removed from favorites", "已取消收藏")
+                                        },
+                                        cx,
+                                    )
+                                });
+                            }
+                            Ok(Err(error)) => {
+                                cx.update(|cx| feedback::error(friendly_error(&error), cx))
+                            }
+                            Err(error) => {
+                                cx.update(|cx| feedback::error(error.to_string(), cx))
+                            }
+                        }
+                    });
+                    task.detach();
+                },
+            )
+            .into_any_element()
+        });
+        let mut actions = vec![
+            dtk_gpui::widgets::PushButton::suggest("online-play", tr("Play", "播放"))
+                .disabled(tracks.is_empty())
+                .on_click(play_all)
+                .into_any_element(),
+        ];
+        if let Some(collect_button) = collect_button {
+            actions.push(collect_button);
+        }
+        actions.push(mode_button.into_any_element());
+        actions.push(columns_button.into_any_element());
         let header = widgets::detail_header_with_meta(
             p,
             artwork.clone(),
@@ -904,14 +977,7 @@ impl OnlinePage {
             Some(creator),
             description,
             Some(meta),
-            vec![
-                dtk_gpui::widgets::PushButton::suggest("online-play", tr("Play", "播放"))
-                    .disabled(tracks.is_empty())
-                    .on_click(play_all)
-                    .into_any_element(),
-                mode_button.into_any_element(),
-                columns_button.into_any_element(),
-            ],
+            actions,
         );
 
         let body: AnyElement = if self.loading && all_tracks.is_empty() {

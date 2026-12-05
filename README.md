@@ -12,8 +12,9 @@ Romus 是一个面向 Linux 桌面的音乐播放器：本地曲库、播放列�
 
 - DTK 窗口框架、标题栏与侧边栏
 - 五种播放区风格：经典（紧凑播放条）、水墨、赛博、夜店、蒸汽波；主播放区与浮动迷你播放器共用同一套视觉
-- 本地曲库导入，歌曲/专辑/艺术家浏览与搜索
-- 播放列表创建、重命名、删除，喜欢（收藏）与播放队列管理
+- 本地曲库导入，歌曲/专辑/艺术家浏览与搜索；搜索框记录最近搜索词，可逐条删除或清空
+- 播放列表创建、重命名、删除，歌曲喜欢与专辑/播放列表收藏（收藏页集中查看）
+- 播放队列管理
 - 内嵌元数据、封面与 LRC 歌词解析（逐行/逐字时间、结束时间、翻译与 offset）
 - “正在播放”详情页：大封面、播放控制与可点击跳转的歌词
 - 播放队列与歌词侧边面板
@@ -44,6 +45,7 @@ cargo run --release
 
 - `language`：`auto`（跟随系统）、`en` 或 `zh-CN`
 - `theme`：`auto`、`light` 或 `dark`
+- `search_history`：最近搜索词（由应用自动维护）
 - `player_theme`：`classic`、`ink`、`cyber`（默认）、`dj` 或 `vapor`
 - `[online]`：隐藏无权限的 VIP 歌曲、网易云音质
 - `[playback] resume_session`：登录后启动时恢复队列与进度
@@ -106,8 +108,9 @@ Romus is a Linux desktop music player. The local library, playlists, and playbac
 
 - DTK window frame, title bar, and sidebar
 - Five player-area styles: Classic (compact bar), Ink wash, Neon pulse, Club, and Vaporwave, shared by the main player and the floating mini player
-- Local library import with songs, albums, artists, and search
-- Playlist create/rename/delete, favorites, and play-queue management
+- Local library import with songs, albums, artists, and search, including recent search history that can be cleared
+- Playlist create/rename/delete, song likes, album/playlist favorites, and a Favorites page
+- Play-queue management
 - Embedded metadata, artwork, and LRC lyrics (line/word timing, end times, translations, and offset)
 - Now Playing detail page with large artwork, transport controls, and click-to-seek lyrics
 - Queue and lyrics side panels
@@ -138,6 +141,7 @@ On first launch Romus creates `~/.config/romus/config.toml` from [config.toml.ex
 
 - `language`: `auto` (follow the system locale), `en`, or `zh-CN`
 - `theme`: `auto`, `light`, or `dark`
+- `search_history`: recent search terms, maintained by the app
 - `player_theme`: `classic`, `ink`, `cyber` (default), `dj`, or `vapor`
 - `[online]`: hide restricted VIP tracks and choose the NetEase stream quality
 - `[playback] resume_session`: restore the queue and position on launch when signed in

@@ -604,6 +604,8 @@ impl Client {
         } else {
             self.songs(&ids).await?
         };
+        let mut songs = songs;
+        self.enrich_release_times(&mut songs).await;
         Ok((playlist, songs))
     }
 
@@ -630,7 +632,78 @@ impl Client {
             .into_iter()
             .map(|song| (song.id, song))
             .collect::<BTreeMap<_, _>>();
-        Ok(ids.iter().filter_map(|id| by_id.get(id).cloned()).collect())
+        let mut songs = ids
+            .iter()
+            .filter_map(|id| by_id.get(id).cloned())
+            .collect::<Vec<_>>();
+        self.enrich_release_times(&mut songs).await;
+        Ok(songs)
+    }
+
+    /// Fills release years missing from `/api/v3/song/detail`.
+    ///
+    /// The v3 endpoint leaves `publishTime` at zero for many songs, while the
+    /// older public detail endpoint returns the album publish time. This is
+    /// best-effort: a failed lookup leaves the year unknown instead of
+    /// failing the listing.
+    async fn enrich_release_times(&self, songs: &mut [OnlineSong]) {
+        let missing = songs
+            .iter()
+            .filter(|song| song.release_year().is_none())
+            .map(|song| song.id)
+            .collect::<Vec<_>>();
+        if missing.is_empty() {
+            return;
+        }
+        let mut times = BTreeMap::new();
+        for batch in missing.chunks(SONG_BATCH) {
+            let Some(first) = batch.first() else {
+                continue;
+            };
+            let Ok(ids) = serde_json::to_string(batch) else {
+                continue;
+            };
+            let url = format!("https://music.163.com/api/song/detail/?id={first}&ids={ids}");
+            let response = self
+                .http
+                .get(url)
+                .header("User-Agent", WEAPI_UA)
+                .timeout(Duration::from_secs(12))
+                .send()
+                .await;
+            let Ok(response) = response else {
+                continue;
+            };
+            if !response.status().is_success() {
+                continue;
+            }
+            let Ok(body) = response.json::<Value>().await else {
+                continue;
+            };
+            for row in body["songs"].as_array().into_iter().flatten() {
+                let Some(id) = row["id"].as_i64() else {
+                    continue;
+                };
+                let time = row["publishTime"]
+                    .as_i64()
+                    .filter(|time| *time > 0)
+                    .or_else(|| {
+                        row["album"]["publishTime"]
+                            .as_i64()
+                            .filter(|time| *time > 0)
+                    });
+                if let Some(time) = time {
+                    times.insert(id, time);
+                }
+            }
+        }
+        for song in songs {
+            if song.release_year().is_none()
+                && let Some(time) = times.get(&song.id)
+            {
+                song.publish_time = Some(*time);
+            }
+        }
     }
 
     pub async fn stream(&self, id: i64, quality: Quality) -> Result<StreamTicket> {

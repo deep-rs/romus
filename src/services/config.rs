@@ -31,6 +31,9 @@ fn default_player_background() -> bool {
 pub struct ClientConfig {
     pub language: LanguagePreference,
     pub theme: ThemePreference,
+    /// Recent search terms, most recent first.
+    #[serde(default)]
+    pub search_history: Vec<String>,
     /// Visual style of the main and floating player areas.
     pub player_theme: PlayerTheme,
     /// Whether themed player areas paint their decorative stage background.
@@ -322,6 +325,22 @@ impl LoadedClientConfig {
             .parse::<toml_edit::DocumentMut>()
             .with_context(|| format!("invalid client config {}", self.path.display()))?;
         document["language"] = toml_edit::value(preference.config_value());
+        crate::utils::atomic_write(&self.path, document.to_string().as_bytes())
+            .with_context(|| format!("failed to save client config {}", self.path.display()))
+    }
+
+    /// Persists the search history without rewriting the rest of the file.
+    pub fn save_search_history(&self, history: &[String]) -> Result<()> {
+        let contents = fs::read_to_string(&self.path)
+            .with_context(|| format!("failed to read client config {}", self.path.display()))?;
+        let mut document = contents
+            .parse::<toml_edit::DocumentMut>()
+            .with_context(|| format!("invalid client config {}", self.path.display()))?;
+        let mut array = toml_edit::Array::new();
+        for query in history {
+            array.push(query.as_str());
+        }
+        document["search_history"] = toml_edit::value(array);
         crate::utils::atomic_write(&self.path, document.to_string().as_bytes())
             .with_context(|| format!("failed to save client config {}", self.path.display()))
     }
@@ -637,6 +656,12 @@ mod tests {
         assert_eq!(config.player_height, DEFAULT_PLAYER_HEIGHT);
         assert!(config.player_background);
         assert_eq!(config.player_accent, PlayerAccent::Default);
+    }
+
+    #[test]
+    fn search_history_round_trips() {
+        let config: ClientConfig = toml::from_str("search_history = [\"one\", \"two\"]\n").unwrap();
+        assert_eq!(config.search_history, vec!["one".to_owned(), "two".to_owned()]);
     }
 
     #[test]

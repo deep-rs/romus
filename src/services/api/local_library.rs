@@ -189,6 +189,23 @@ impl LibraryApi {
             .ok_or_else(|| not_found("album"))
     }
 
+    pub async fn set_album_favorite(
+        &self,
+        album_id: &str,
+        favorite: bool,
+    ) -> Result<AlbumResponse, ApiError> {
+        self.store.set_album_favorite(album_id, favorite)
+    }
+
+    pub async fn favorite_albums(&self) -> Result<Vec<AlbumResponse>, ApiError> {
+        Ok(self
+            .store
+            .albums()?
+            .into_iter()
+            .filter(|album| album.favorite)
+            .collect())
+    }
+
     pub async fn patch_album(
         &self,
         album_id: &str,

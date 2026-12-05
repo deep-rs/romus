@@ -33,6 +33,8 @@ struct LocalData {
     #[serde(default)]
     playlists: Vec<LocalPlaylistRecord>,
     #[serde(default)]
+    favorite_albums: Vec<String>,
+    #[serde(default)]
     artwork: HashMap<String, LocalArtworkRecord>,
 }
 
@@ -93,6 +95,8 @@ struct LocalPlaylistRecord {
     updated_at: u64,
     #[serde(default)]
     cover_path: Option<PathBuf>,
+    #[serde(default)]
+    favorite: bool,
 }
 
 #[derive(Clone)]
@@ -381,6 +385,8 @@ impl LocalStore {
                         artist: info.artist.clone(),
                         album_artist: info.artist.clone(),
                         album: info.album.clone(),
+                        genre: info.genre.clone(),
+                        release_year: info.release_year,
                         lyrics,
                         ..Default::default()
                     },
@@ -491,6 +497,7 @@ impl LocalStore {
     }
 
     pub fn albums(&self) -> Result<Vec<AlbumResponse>, ApiError> {
+        let favorite_albums = self.read()?.favorite_albums.clone();
         let tracks = self.resolved_tracks()?;
         let mut albums: BTreeMap<(String, String), Vec<&ResolvedTrack>> = BTreeMap::new();
         for track in &tracks {
@@ -509,6 +516,7 @@ impl LocalStore {
             .into_iter()
             .map(|((artist, name), tracks)| {
                 let id = album_id(&artist, &name);
+                let favorite = favorite_albums.iter().any(|favorite| favorite == &id);
                 let artwork_url = if self.artwork("album", &id).ok().flatten().is_some() {
                     Some(format!("local://album/{id}/artwork"))
                 } else {
@@ -532,6 +540,7 @@ impl LocalStore {
                         .iter()
                         .filter_map(|track| track.response.duration_ms)
                         .sum(),
+                    favorite,
                     artwork_url,
                     created_at: tracks
                         .iter()
@@ -546,6 +555,24 @@ impl LocalStore {
                 }
             })
             .collect())
+    }
+
+    pub fn set_album_favorite(
+        &self,
+        album_id: &str,
+        favorite: bool,
+    ) -> Result<AlbumResponse, ApiError> {
+        let mut data = self.write()?;
+        data.favorite_albums.retain(|album| album != album_id);
+        if favorite {
+            data.favorite_albums.push(album_id.to_owned());
+        }
+        self.save_locked(&data)?;
+        drop(data);
+        self.albums()?
+            .into_iter()
+            .find(|album| album.id == album_id)
+            .ok_or_else(|| not_found("album"))
     }
 
     pub fn patch_album(
@@ -634,6 +661,7 @@ impl LocalStore {
             created_at: now,
             updated_at: now,
             cover_path: None,
+            favorite: false,
         };
         data.playlists.push(playlist.clone());
         self.save_locked(&data)?;
@@ -657,6 +685,29 @@ impl LocalStore {
         playlist.description = description;
         playlist.updated_at = now_seconds();
         let response = playlist_response(playlist, position);
+        self.save_locked(&data)?;
+        Ok(response)
+    }
+
+    pub fn set_playlist_favorite(
+        &self,
+        id: &str,
+        favorite: bool,
+    ) -> Result<PlaylistResponse, ApiError> {
+        let mut data = self.write()?;
+        let position = data
+            .playlists
+            .iter()
+            .position(|playlist| playlist.id == id)
+            .ok_or_else(|| not_found("playlist"))?;
+        data.playlists[position].favorite = favorite;
+        let mut response = playlist_response(&data.playlists[position], position);
+        if let Some(artwork) = data.artwork.get(&artwork_key("playlist", id)) {
+            response.cover_url = Some(format!(
+                "local://playlist/{id}/cover?v={}",
+                artwork.updated_at
+            ));
+        }
         self.save_locked(&data)?;
         Ok(response)
     }
@@ -937,6 +988,11 @@ fn resolve_track(record: LocalTrackRecord) -> ResolvedTrack {
         title: title.clone(),
         artist: artist.clone(),
         album: album.clone(),
+        genre: record.metadata.genre.clone().or_else(|| metadata.genre.clone()),
+        release_year: record
+            .metadata
+            .release_year
+            .or_else(|| metadata.year.as_deref().and_then(|year| year.parse().ok())),
         duration_ms,
         cover_url: online.cover_url.clone(),
         persist: true,
@@ -1016,6 +1072,12 @@ fn fill_online_metadata(
     if record.metadata.album.is_none() {
         record.metadata.album = info.album.clone();
     }
+    if record.metadata.genre.is_none() {
+        record.metadata.genre = info.genre.clone();
+    }
+    if record.metadata.release_year.is_none() {
+        record.metadata.release_year = info.release_year;
+    }
     if let Some(lyrics) = lyrics {
         record.metadata.lyrics = Some(lyrics);
     }
@@ -1050,6 +1112,7 @@ fn playlist_response(playlist: &LocalPlaylistRecord, position: usize) -> Playlis
             .cover_path
             .as_ref()
             .map(|_| format!("local://playlist/{}/cover", playlist.id)),
+        favorite: playlist.favorite,
         created_at: playlist.created_at as i64 * 1000,
         updated_at: playlist.updated_at as i64 * 1000,
     }
@@ -1184,5 +1247,76 @@ mod tests {
             .expect("config entries");
         assert_eq!(config_entries.len(), 1);
         assert_eq!(config_entries[0].path(), config_path);
+    }
+
+    #[test]
+    fn album_and_playlist_favorites_round_trip() {
+        let directory = tempfile::tempdir().expect("temporary directory");
+        let config_path = directory.path().join("config/library.toml");
+        fs::create_dir_all(config_path.parent().expect("config parent"))
+            .expect("config directory");
+        let audio = directory.path().join("song.mp3");
+        fs::write(&audio, []).expect("audio file");
+        let added_at = 1_700_000_000;
+        let store = LocalStore {
+            path: config_path.clone(),
+            data: Arc::new(RwLock::new(LocalData {
+                tracks: vec![LocalTrackRecord {
+                    path: audio.clone(),
+                    added_at,
+                    favorite: false,
+                    metadata: MetadataOverrides {
+                        title: Some("Song".into()),
+                        artist: Some("Test Artist".into()),
+                        album_artist: Some("Test Artist".into()),
+                        album: Some("Test Album".into()),
+                        ..Default::default()
+                    },
+                    online: None,
+                }],
+                playlists: vec![LocalPlaylistRecord {
+                    id: "playlist-test".into(),
+                    name: "Test Playlist".into(),
+                    description: None,
+                    tracks: vec![audio],
+                    created_at: added_at,
+                    updated_at: added_at,
+                    cover_path: None,
+                    favorite: false,
+                }],
+                favorite_albums: Vec::new(),
+                artwork: HashMap::new(),
+            })),
+        };
+
+        let album_id = album_id("Test Artist", "Test Album");
+        assert!(
+            store
+                .set_album_favorite(&album_id, true)
+                .expect("favorite album")
+                .favorite
+        );
+        assert!(
+            store
+                .set_playlist_favorite("playlist-test", true)
+                .expect("favorite playlist")
+                .favorite
+        );
+
+        let saved: LocalData =
+            toml::from_str(&fs::read_to_string(&config_path).expect("saved library config"))
+                .expect("valid library config");
+        assert_eq!(saved.favorite_albums, vec![album_id.clone()]);
+        assert!(saved.playlists[0].favorite);
+        assert!(
+            store
+                .albums()
+                .expect("albums")
+                .into_iter()
+                .find(|album| album.id == album_id)
+                .expect("favorited album")
+                .favorite
+        );
+        assert!(store.playlists().expect("playlists")[0].favorite);
     }
 }

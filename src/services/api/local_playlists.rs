@@ -81,6 +81,14 @@ impl PlaylistsApi {
         )
     }
 
+    pub async fn set_favorite(
+        &self,
+        playlist_id: &str,
+        favorite: bool,
+    ) -> Result<PlaylistResponse, ApiError> {
+        self.store.set_playlist_favorite(playlist_id, favorite)
+    }
+
     pub async fn cover(&self, cover_url: &str) -> Result<(String, Vec<u8>), ApiError> {
         let playlist_id = local_playlist_id(cover_url)?;
         let artwork = self

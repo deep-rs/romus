@@ -18,6 +18,18 @@ pub struct OnlineAlbum {
     pub cover_url: Option<String>,
     #[serde(default)]
     pub artists: Vec<OnlineArtist>,
+    /// Album release time in Unix milliseconds. NetEase sends this on song
+    /// detail rows but not on playlist-embedded rows.
+    #[serde(
+        default,
+        rename = "publishTime",
+        deserialize_with = "lenient_optional_i64"
+    )]
+    pub publish_time: Option<i64>,
+    /// Coarse style tags. NetEase leaves this empty for most albums, but some
+    /// catalogue entries carry a comma-separated list.
+    #[serde(default, deserialize_with = "lenient_tags")]
+    pub tags: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
@@ -33,6 +45,14 @@ pub struct OnlineSong {
     pub duration_ms: u64,
     #[serde(default)]
     pub fee: i32,
+    /// Song release time in Unix milliseconds, present on song-detail and
+    /// playlist rows.
+    #[serde(
+        default,
+        rename = "publishTime",
+        deserialize_with = "lenient_optional_i64"
+    )]
+    pub publish_time: Option<i64>,
 }
 
 impl OnlineSong {
@@ -61,6 +81,42 @@ impl OnlineSong {
     pub fn duration_millis(&self) -> Option<i64> {
         (self.duration_ms > 0).then(|| i64::try_from(self.duration_ms).unwrap_or(i64::MAX))
     }
+
+    /// Release year derived from the song or album `publishTime`.
+    pub fn release_year(&self) -> Option<i64> {
+        let timestamp = self
+            .publish_time
+            .filter(|value| *value > 0)
+            .or(self.album.publish_time.filter(|value| *value > 0))?;
+        Some(year_from_unix_millis(timestamp))
+    }
+
+    /// NetEase only exposes style tags on the album, and only for some
+    /// records. Treat an empty value as unknown rather than as a genre.
+    pub fn genre(&self) -> Option<String> {
+        self.album
+            .tags
+            .as_deref()
+            .map(str::trim)
+            .filter(|tags| !tags.is_empty())
+            .map(str::to_owned)
+    }
+}
+
+/// Calendar year for a Unix timestamp in milliseconds.
+fn year_from_unix_millis(timestamp: i64) -> i64 {
+    // Howard Hinnant's `civil_from_days`, restricted to the year part.
+    let days = timestamp.div_euclid(86_400_000);
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let year = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let month_index = (5 * doy + 2) / 153;
+    // `month_index` 10 and 11 are January and February, which belong to the
+    // next calendar year in this March-based epoch.
+    if month_index >= 10 { year + 1 } else { year }
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
@@ -229,6 +285,48 @@ fn lenient_u64<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u64, D::Err
     })
 }
 
+/// NetEase occasionally sends timestamps as numbers and strings, and sends
+/// `0`/`null` when an item has no publish time.
+fn lenient_optional_i64<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<i64>, D::Error> {
+    let value = serde_json::Value::deserialize(deserializer)?;
+    let parsed = match value {
+        serde_json::Value::Number(number) => number
+            .as_i64()
+            .or_else(|| number.as_f64().map(|value| value as i64))
+            .filter(|value| *value > 0),
+        serde_json::Value::String(text) => {
+            text.trim().parse::<i64>().ok().filter(|value| *value > 0)
+        }
+        _ => None,
+    };
+    Ok(parsed)
+}
+
+/// Album style tags are usually a comma-separated string, but square-bracket
+/// rows can send an array. Normalize both to a single display string.
+fn lenient_tags<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<String>, D::Error> {
+    let value = serde_json::Value::deserialize(deserializer)?;
+    let tags = match value {
+        serde_json::Value::String(text) => text
+            .split([',', '，', '/', '|'])
+            .map(str::trim)
+            .filter(|tag| !tag.is_empty())
+            .collect::<Vec<_>>()
+            .join(" / "),
+        serde_json::Value::Array(items) => items
+            .iter()
+            .filter_map(serde_json::Value::as_str)
+            .map(str::trim)
+            .filter(|tag| !tag.is_empty())
+            .collect::<Vec<_>>()
+            .join(" / "),
+        _ => String::new(),
+    };
+    Ok((!tags.is_empty()).then_some(tags))
+}
+
 fn nullable_creator<'de, D: Deserializer<'de>>(deserializer: D) -> Result<OnlineCreator, D::Error> {
     Option::<OnlineCreator>::deserialize(deserializer).map(Option::unwrap_or_default)
 }
@@ -287,5 +385,62 @@ mod tests {
         .expect("square playlist");
         assert!(playlist.tracks.is_empty());
         assert_eq!(playlist.play_count, 0);
+    }
+
+    #[test]
+    fn song_release_year_uses_publish_time() {
+        let song: OnlineSong = serde_json::from_value(json!({
+            "id": 2643601091i64,
+            "name": "土坡上的狗尾巴草",
+            "publishTime": 1730736000000i64,
+            "al": { "id": 252860614, "name": "土坡上的狗尾巴草" },
+        }))
+        .expect("song");
+        assert_eq!(song.release_year(), Some(2024));
+    }
+
+    #[test]
+    fn song_release_year_falls_back_to_album_publish_time() {
+        let song: OnlineSong = serde_json::from_value(json!({
+            "id": 1i64,
+            "name": "Track",
+            "publishTime": 0,
+            "al": { "id": 2, "name": "Album", "publishTime": "1059580800000" },
+        }))
+        .expect("song");
+        assert_eq!(song.release_year(), Some(2003));
+    }
+
+    #[test]
+    fn song_without_publish_time_has_no_year() {
+        let song: OnlineSong = serde_json::from_value(json!({
+            "id": 1i64,
+            "name": "Track",
+            "al": { "id": 2, "name": "Album" },
+        }))
+        .expect("song");
+        assert_eq!(song.release_year(), None);
+    }
+
+    #[test]
+    fn empty_album_tags_mean_unknown_genre() {
+        let song: OnlineSong = serde_json::from_value(json!({
+            "id": 1i64,
+            "name": "Track",
+            "al": { "id": 2, "name": "Album", "tags": "" },
+        }))
+        .expect("song");
+        assert_eq!(song.genre(), None);
+    }
+
+    #[test]
+    fn album_tags_are_normalized() {
+        let song: OnlineSong = serde_json::from_value(json!({
+            "id": 1i64,
+            "name": "Track",
+            "al": { "id": 2, "name": "Album", "tags": ["流行", "摇滚", ""] },
+        }))
+        .expect("song");
+        assert_eq!(song.genre().as_deref(), Some("流行 / 摇滚"));
     }
 }

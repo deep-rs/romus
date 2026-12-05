@@ -14,7 +14,7 @@ use gpui_kit::component::slider::SliderState;
 use gpui_kit::{
     Animation, AnimationExt as _, AnyElement, AnyWindowHandle, App, AppContext, Bounds, Context,
     Entity, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement,
-    Pixels, Render, Rgba, SharedString, Stateful, Styled, Task, Window, WindowBounds, div,
+    Pixels, Point, Render, Rgba, SharedString, Stateful, Styled, Task, Window, WindowBounds, div,
     prelude::*, px,
 };
 
@@ -43,6 +43,19 @@ const ACTION_SETTINGS: usize = 20;
 const ACTION_ABOUT: usize = 21;
 const ACTION_QUIT: usize = 22;
 const SUBMENU_THEME: usize = 0;
+/// Number of recent search terms kept in the title-bar dropdown.
+const SEARCH_HISTORY_LIMIT: usize = 10;
+/// Metrics of the history dropdown, used to test whether a mouse press is
+/// inside it without waiting for a layout pass.
+const SEARCH_HISTORY_PADDING: f32 = 12.;
+const SEARCH_HISTORY_HEADER_HEIGHT: f32 = 32.;
+const SEARCH_HISTORY_ROW_HEIGHT: f32 = 32.;
+
+/// Width of the title-bar search box, shared by the title bar and the
+/// history dropdown anchored under it.
+fn search_box_width(window_width: f32) -> f32 {
+    (window_width * 0.34).clamp(220., 420.)
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Panel {
@@ -63,6 +76,10 @@ pub struct Shell {
     menu_open: bool,
     menu_submenu: Option<usize>,
     search: Entity<InputState>,
+    search_history: Vec<String>,
+    /// Set while the search history dropdown should stay visible.
+    search_history_open: bool,
+    search_focused: bool,
     progress: Entity<SliderState>,
     volume: Entity<SliderState>,
     volume_open: bool,
@@ -119,9 +136,17 @@ impl Shell {
 
         let search = cx
             .new(|cx| InputState::new(window, cx).placeholder(strings::search_music().to_owned()));
+        let search_history = cx
+            .try_global::<crate::services::config::LoadedClientConfig>()
+            .map(|config| config.config.search_history.clone())
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|query| !query.trim().is_empty())
+            .take(SEARCH_HISTORY_LIMIT)
+            .collect::<Vec<_>>();
         let content_for_search = content.clone();
         let search_for_events = search.clone();
-        cx.subscribe(&search, move |_, _, event: &InputEvent, cx| {
+        cx.subscribe(&search, move |shell, _, event: &InputEvent, cx| {
             let query = match event {
                 InputEvent::Change => {
                     let query = search_for_events.read(cx).value().to_string();
@@ -129,8 +154,24 @@ impl Shell {
                         .update(cx, |host, cx| host.set_search_query(query.clone(), cx));
                     return;
                 }
-                InputEvent::PressEnter { .. } => search_for_events.read(cx).value().to_string(),
-                _ => return,
+                InputEvent::PressEnter { .. } => {
+                    let query = search_for_events.read(cx).value().trim().to_owned();
+                    shell.record_search_query(&query, cx);
+                    shell.search_history_open = false;
+                    query
+                }
+                InputEvent::Focus => {
+                    shell.search_focused = true;
+                    shell.search_history_open = !shell.search_history.is_empty();
+                    cx.notify();
+                    return;
+                }
+                InputEvent::Blur => {
+                    shell.search_focused = false;
+                    shell.search_history_open = false;
+                    cx.notify();
+                    return;
+                }
             };
             content_for_search.update(cx, |host, cx| host.submit_search(query, cx));
         })
@@ -255,6 +296,9 @@ impl Shell {
             menu_open: false,
             menu_submenu: None,
             search,
+            search_history,
+            search_history_open: false,
+            search_focused: false,
             progress,
             volume,
             volume_open: false,
@@ -393,6 +437,10 @@ impl Shell {
             }
             PageEvent::LoginRequested => self.open_login(cx),
             PageEvent::LogoutRequested => self.logout(cx),
+            PageEvent::SearchPerformed(query) => {
+                self.record_search_query(&query, cx);
+                cx.notify();
+            }
         }
     }
 
@@ -567,6 +615,80 @@ impl Shell {
         cx.notify();
     }
 
+    /// Adds a term to the recent-search list, most recent first.
+    fn record_search_query(&mut self, query: &str, cx: &mut Context<Self>) {
+        let query = query.trim();
+        if query.is_empty() {
+            return;
+        }
+        self.search_history.retain(|item| item != query);
+        self.search_history.insert(0, query.to_owned());
+        self.search_history.truncate(SEARCH_HISTORY_LIMIT);
+        self.save_search_history(cx);
+    }
+
+    fn save_search_history(&self, cx: &mut Context<Self>) {
+        if !cx.has_global::<crate::services::config::LoadedClientConfig>() {
+            return;
+        }
+        let config = cx.global::<crate::services::config::LoadedClientConfig>();
+        if let Err(error) = config.save_search_history(&self.search_history) {
+            log::warn!("unable to save the search history: {error:#}");
+        }
+        let history = self.search_history.clone();
+        cx.global_mut::<crate::services::config::LoadedClientConfig>()
+            .config
+            .search_history = history;
+    }
+
+    fn clear_search_history(&mut self, cx: &mut Context<Self>) {
+        self.search_history.clear();
+        self.search_history_open = false;
+        self.save_search_history(cx);
+        cx.notify();
+    }
+
+    fn remove_search_query(&mut self, index: usize, cx: &mut Context<Self>) {
+        if index >= self.search_history.len() {
+            return;
+        }
+        self.search_history.remove(index);
+        if self.search_history.is_empty() {
+            self.search_history_open = false;
+        }
+        self.save_search_history(cx);
+        cx.notify();
+    }
+
+    /// Whether a mouse press at `position` belongs to the search box or its
+    /// history dropdown. Presses elsewhere blur the search box.
+    fn search_area_contains(
+        &self,
+        position: Point<Pixels>,
+        titlebar_height: f32,
+        window: &Window,
+    ) -> bool {
+        let width = window.bounds().size.width.as_f32();
+        let search_width = search_box_width(width);
+        let left = (width - search_width) * 0.5;
+        let x = position.x.as_f32();
+        let y = position.y.as_f32();
+        if x >= left && x <= left + search_width && y >= 0. && y <= titlebar_height {
+            return true;
+        }
+        if !self.search_history_open {
+            return false;
+        }
+        let top = titlebar_height + 2.;
+        let height = SEARCH_HISTORY_PADDING + SEARCH_HISTORY_HEADER_HEIGHT
+            + self.search_history.len() as f32 * (SEARCH_HISTORY_ROW_HEIGHT + 1.);
+        let bounds = Bounds {
+            origin: Point::new(px(left), px(top)),
+            size: gpui_kit::size(px(search_width), px(height)),
+        };
+        bounds.contains(&position)
+    }
+
     /// Updates the live player height and mirrors it into the global config so
     /// the themed player entity (which reads the config) re-renders too.
     fn set_player_height(&mut self, height: f32, cx: &mut Context<Self>) {
@@ -673,6 +795,10 @@ impl Shell {
                             shell.volume_open = false;
                             cx.notify();
                         });
+                        // The volume button is painted underneath this layer;
+                        // without stopping here its click handler would toggle
+                        // the popover straight back open.
+                        cx.stop_propagation();
                     }),
             )
             .child(
@@ -727,6 +853,132 @@ impl Shell {
                             .child(crate::ui::icons::icon(volume_icon, 16., theme::text(&p))),
                     ),
             )
+            .into_any_element()
+    }
+
+    fn render_search_history(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        let p = cx.dtk_palette().clone();
+        let width = window.bounds().size.width.as_f32();
+        let search_width = search_box_width(width);
+        let left = ((width - search_width) * 0.5).max(0.);
+        let top = titlebar_height_for(cx.dtk_theme().size_mode()) as f32 + 2.;
+        let hover = theme::hover_background(&p);
+
+        let header = div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .pl(px(8.))
+            .pr(px(4.))
+            .py(px(4.))
+            .child(
+                div()
+                    .text_size(px(11.))
+                    .text_color(theme::muted(&p))
+                    .child(tr("Recent searches", "搜索历史")),
+            )
+            .child(
+                div()
+                    .id("search-history-clear")
+                    .h(px(24.))
+                    .px(px(8.))
+                    .rounded(px(4.))
+                    .flex()
+                    .items_center()
+                    .cursor_pointer()
+                    .text_size(px(11.))
+                    .text_color(theme::muted(&p))
+                    .hover(move |button| button.bg(hover))
+                    .on_click(cx.listener(|shell, _, _, cx| shell.clear_search_history(cx)))
+                    .child(tr("Clear", "清除")),
+            );
+
+        let rows = self
+            .search_history
+            .iter()
+            .enumerate()
+            .map(|(index, query)| {
+                let label: SharedString = query.clone().into();
+                let value = query.clone();
+                let row_hover = theme::hover_background(&p);
+                let remove_hover = row_hover;
+                div()
+                    .id(("search-history-row", index))
+                    .h(px(32.))
+                    .px(px(8.))
+                    .rounded(px(5.))
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .cursor_pointer()
+                    .hover(move |row| row.bg(row_hover))
+                    .on_click(cx.listener(move |shell, _, window, cx| {
+                        let query = value.clone();
+                        shell.search.update(cx, |input, cx| {
+                            input.set_value(query.clone(), window, cx);
+                        });
+                        shell.search_history_open = false;
+                        shell.search_focused = false;
+                        window.blur(cx);
+                        shell.record_search_query(&query, cx);
+                        shell
+                            .content
+                            .update(cx, |host, cx| host.submit_search(query, cx));
+                        cx.notify();
+                    }))
+                    .child(crate::ui::icons::icon(
+                        IconName::Search,
+                        14.,
+                        theme::muted(&p),
+                    ))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .text_size(px(12.))
+                            .text_color(theme::text(&p))
+                            .child(label),
+                    )
+                    .child(
+                        div()
+                            .id(("search-history-remove", index))
+                            .size(px(22.))
+                            .rounded(px(4.))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .cursor_pointer()
+                            .hover(move |button| button.bg(remove_hover))
+                            .on_click(cx.listener(move |shell, _, _, cx| {
+                                cx.stop_propagation();
+                                shell.remove_search_query(index, cx);
+                            }))
+                            .child(crate::ui::icons::icon(
+                                IconName::X,
+                                13.,
+                                theme::muted(&p),
+                            )),
+                    )
+            })
+            .collect::<Vec<_>>();
+
+        div()
+            .id("search-history-menu")
+            .absolute()
+            .left(px(left))
+            .top(px(top))
+            .w(px(search_width))
+            .p(px(6.))
+            .rounded(px(8.))
+            .bg(p.window().to_hsla())
+            .border_1()
+            .border_color(theme::separator(&p))
+            .flex()
+            .flex_col()
+            .gap(px(1.))
+            .child(header)
+            .children(rows)
             .into_any_element()
     }
 
@@ -883,12 +1135,20 @@ impl Shell {
         let shell = cx.entity().downgrade();
         // The search edit lives in the middle of the title bar so it stays
         // reachable when the sidebar is collapsed.
-        let search_width = (window.bounds().size.width.as_f32() * 0.34).clamp(220., 420.) as f64;
+        let search_width = f64::from(search_box_width(window.bounds().size.width.as_f32()));
+        let search_shell = shell.clone();
         let search = div()
             .id("titlebar-search")
             .w_full()
             // Keep clicks and drags on the input from starting a window move.
-            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+            .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                window.prevent_default();
+                let _ = search_shell.update(cx, |shell, cx| {
+                    shell.search_focused = true;
+                    shell.search_history_open = !shell.search_history.is_empty();
+                    cx.notify();
+                });
+            })
             .child(dtk_gpui::widgets::search_edit(&self.search, cx));
         Titlebar::new("romus-titlebar")
             .icon(crate::ui::icons::logo(
@@ -985,6 +1245,15 @@ impl Shell {
                 IconName::Heart,
                 Page::PlayLists(crate::domain::PlayList::Like),
                 !playing && selected == Page::PlayLists(crate::domain::PlayList::Like),
+                &p,
+                cx,
+            ))
+            .child(self.nav_item(
+                "nav-favorites",
+                tr("Favorites", "收藏"),
+                IconName::Star,
+                Page::Favorites,
+                !playing && selected == Page::Favorites,
                 &p,
                 cx,
             ))
@@ -2202,10 +2471,21 @@ impl Render for Shell {
             .text_color(theme::text(&p))
             .font_family("Noto Sans CJK SC")
             // Browser-style mouse back button (X11 buttons 8/9, Wayland
-            // BTN_BACK/BTN_SIDE). Capture at the root so it also works over
-            // inputs and other controls that stop mouse propagation.
+            // BTN_BACK/BTN_SIDE), and blurring the search box when the user
+            // presses anywhere outside it. Capture at the root so it also
+            // works over inputs and other controls that stop propagation.
             .capture_any_mouse_down(cx.listener(
-                |shell, event: &gpui_kit::MouseDownEvent, _, cx| {
+                |shell, event: &gpui_kit::MouseDownEvent, window, cx| {
+                    if shell.search_focused || shell.search_history_open {
+                        let titlebar_height =
+                            titlebar_height_for(cx.dtk_theme().size_mode()) as f32;
+                        if !shell.search_area_contains(event.position, titlebar_height, window) {
+                            shell.search_focused = false;
+                            shell.search_history_open = false;
+                            window.blur(cx);
+                            cx.notify();
+                        }
+                    }
                     if event.button == MouseButton::Navigate(gpui_kit::NavigationDirection::Back) {
                         shell.content.update(cx, |content, cx| content.go_back(cx));
                         cx.stop_propagation();
@@ -2263,6 +2543,9 @@ impl Render for Shell {
         }
         if self.volume_open {
             root = root.child(self.render_volume_popover(window, cx));
+        }
+        if self.search_history_open && !self.search_history.is_empty() {
+            root = root.child(self.render_search_history(window, cx));
         }
         root.child(menu::layer(cx))
     }

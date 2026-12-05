@@ -2,6 +2,7 @@
 
 pub mod albums;
 pub mod artists;
+pub mod favorites;
 pub mod home;
 pub mod liked;
 pub mod online;
@@ -94,6 +95,8 @@ pub enum PageEvent {
     OnlinePreferencesChanged,
     LoginRequested,
     LogoutRequested,
+    /// A search result was opened or played, so the term belongs in history.
+    SearchPerformed(String),
 }
 
 pub struct PageHost {
@@ -105,6 +108,7 @@ pub struct PageHost {
     albums: Entity<albums::AlbumsPage>,
     artists: Entity<artists::ArtistsPage>,
     liked: Entity<liked::LikedPage>,
+    favorites: Entity<favorites::FavoritesPage>,
     playlists_page: Entity<playlists::PlaylistsPage>,
     search: Entity<search::SearchPage>,
     settings: Entity<settings::SettingsPage>,
@@ -137,6 +141,8 @@ impl PageHost {
         let artists = cx.new(|cx| artists::ArtistsPage::new(window, cx, artists_services));
         let liked_services = services.clone();
         let liked = cx.new(|cx| liked::LikedPage::new(window, cx, liked_services));
+        let favorites_services = services.clone();
+        let favorites = cx.new(|cx| favorites::FavoritesPage::new(cx, favorites_services));
         let playlists_services = services.clone();
         let playlists_page =
             cx.new(|cx| playlists::PlaylistsPage::new(window, cx, playlists_services));
@@ -164,6 +170,10 @@ impl PageHost {
         })
         .detach();
         cx.subscribe(&liked, |host, _, event: &PageEvent, cx| {
+            host.on_page_event(event.clone(), cx)
+        })
+        .detach();
+        cx.subscribe(&favorites, |host, _, event: &PageEvent, cx| {
             host.on_page_event(event.clone(), cx)
         })
         .detach();
@@ -199,6 +209,7 @@ impl PageHost {
             albums,
             artists,
             liked,
+            favorites,
             playlists_page,
             search,
             settings,
@@ -305,6 +316,7 @@ impl PageHost {
             Page::PlayLists(PlayList::Custom(id)) => self
                 .playlists_page
                 .update(cx, |page, cx| page.show_playlist(id.to_string(), cx)),
+            Page::Favorites => self.favorites.update(cx, |page, cx| page.refresh(cx)),
             Page::Online => self.online.update(cx, |page, cx| page.show_discover(cx)),
             Page::OnlinePlaylist(id) => {
                 if let Ok(id) = id.parse::<i64>() {
@@ -331,6 +343,7 @@ impl PageHost {
                 self.liked.update(cx, |page, cx| page.refresh(cx));
                 self.playlists_page.update(cx, |page, cx| page.refresh(cx));
             }
+            Page::Favorites => self.favorites.update(cx, |page, cx| page.refresh(cx)),
             _ => {}
         }
         cx.notify();
@@ -437,6 +450,7 @@ impl Render for PageHost {
             Page::PlayLists(PlayList::All) => self.playlists_page.clone().into_any_element(),
             Page::PlayLists(PlayList::Like) => self.liked.clone().into_any_element(),
             Page::PlayLists(_) => self.playlists_page.clone().into_any_element(),
+            Page::Favorites => self.favorites.clone().into_any_element(),
             Page::Search => self.search.clone().into_any_element(),
             Page::Settings => self.settings.clone().into_any_element(),
             Page::Online | Page::OnlinePlaylist(_) | Page::OnlineSaved | Page::OnlineLiked => {
@@ -1046,9 +1060,13 @@ fn online_track_menu(
             let service = crate::services::online::shared();
             let playback = like_playback.clone();
             let track = like_track.clone();
+            // NetEase I/O must run on the Tokio runtime; awaiting reqwest on
+            // GPUI's foreground executor panics without a Tokio reactor.
+            let request =
+                crate::runtime::Tokio::spawn(cx, async move { service.like(song_id, !liked).await });
             let task = cx.spawn(async move |cx: &mut gpui_kit::AsyncApp| {
-                match service.like(song_id, !liked).await {
-                    Ok(()) => {
+                match request.await {
+                    Ok(Ok(())) => {
                         playback.update(cx, |playback, cx| {
                             if let Some(mut current) = playback.queue.current().cloned()
                                 && current.id == track.id
@@ -1068,8 +1086,11 @@ fn online_track_menu(
                             );
                         });
                     }
-                    Err(error) => {
+                    Ok(Err(error)) => {
                         cx.update(|cx| feedback::error(error.user_message(), cx));
+                    }
+                    Err(error) => {
+                        cx.update(|cx| feedback::error(error.to_string(), cx));
                     }
                 }
             });

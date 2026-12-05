@@ -247,7 +247,12 @@ impl SearchPage {
 
     fn play_handler(&self, tracks: Vec<TrackResponse>, origin: QueueOrigin) -> PlayHandler {
         let playback = self.services.playback.clone();
+        let services = self.services.clone();
+        let query = self.query.trim().to_owned();
         Rc::new(move |track, _, cx| {
+            if !query.is_empty() {
+                services.request(PageEvent::SearchPerformed(query.clone()), cx);
+            }
             let index = tracks
                 .iter()
                 .position(|candidate| candidate.id == track.id)
@@ -354,6 +359,7 @@ impl Render for SearchPage {
                     .enumerate()
                     .map(|(index, artist)| {
                         let services = services.clone();
+                        let search_query = query.clone();
                         let id = artist.id.clone();
                         let name: SharedString = artist.name.clone().into();
                         let hover = theme::hover_background(&p);
@@ -368,6 +374,12 @@ impl Render for SearchPage {
                             .cursor_pointer()
                             .hover(move |row| row.bg(hover))
                             .on_click(move |_, _, cx| {
+                                if !search_query.is_empty() {
+                                    services.request(
+                                        PageEvent::SearchPerformed(search_query.to_string()),
+                                        cx,
+                                    );
+                                }
                                 services.navigate(Page::Artist(SharedString::from(id.clone())), cx);
                             })
                             .child(crate::ui::icons::icon(
@@ -402,6 +414,7 @@ impl Render for SearchPage {
                     .enumerate()
                     .map(|(index, album)| {
                         let services = services.clone();
+                        let search_query = query.clone();
                         let id = album.id.clone();
                         let name: SharedString = album.name.clone().into();
                         let artist: SharedString = album.album_artist_name.clone().into();
@@ -417,6 +430,12 @@ impl Render for SearchPage {
                             .cursor_pointer()
                             .hover(move |card| card.bg(hover))
                             .on_click(move |_, _, cx| {
+                                if !search_query.is_empty() {
+                                    services.request(
+                                        PageEvent::SearchPerformed(search_query.to_string()),
+                                        cx,
+                                    );
+                                }
                                 services.navigate(Page::Album(SharedString::from(id.clone())), cx);
                             })
                             .child(cover::placeholder(138., 6., &p))
@@ -516,6 +535,7 @@ impl Render for SearchPage {
                     .enumerate()
                     .map(|(index, playlist)| {
                         let services = services.clone();
+                        let search_query = query.clone();
                         let id = playlist.id;
                         let name: SharedString = playlist.name.clone().into();
                         let creator: SharedString = playlist.creator_name().to_owned().into();
@@ -536,6 +556,12 @@ impl Render for SearchPage {
                             .cursor_pointer()
                             .hover(move |card| card.bg(hover))
                             .on_click(move |_, _, cx| {
+                                if !search_query.is_empty() {
+                                    services.request(
+                                        PageEvent::SearchPerformed(search_query.to_string()),
+                                        cx,
+                                    );
+                                }
                                 services.navigate(
                                     Page::OnlinePlaylist(SharedString::from(id.to_string())),
                                     cx,
