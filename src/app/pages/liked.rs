@@ -17,8 +17,7 @@ use crate::{
     state::QueueOrigin,
     ui::{
         icons::IconName,
-        strings,
-        theme,
+        strings, theme,
         track_list::{
             CoverLookup, MenuHandler, PlayHandler, TrackColumn, TrackColumns, TrackTable,
             filter_tracks, playlist_stat_labels,
@@ -66,7 +65,8 @@ impl LikedPage {
             }
         })
         .detach();
-        cx.observe(&services.artwork, |_, _, cx| cx.notify()).detach();
+        cx.observe(&services.artwork, |_, _, cx| cx.notify())
+            .detach();
         Self {
             services,
             filter_input,
@@ -186,9 +186,7 @@ impl LikedPage {
 
     fn menu_handler(&self) -> MenuHandler {
         let services = self.services.clone();
-        Rc::new(move |track, position, _, cx| {
-            pages::track_menu(&track, position, &services, cx)
-        })
+        Rc::new(move |track, position, _, cx| pages::track_menu(&track, position, &services, cx))
     }
 }
 
@@ -222,14 +220,16 @@ impl Render for LikedPage {
             }
         };
 
-        let back = widgets::back_button("liked-back", &p, move |_, _, cx| {
-            services.go_back(cx)
-        })
-        .into_any_element();
+        let back = widgets::back_button("liked-back", &p, move |_, _, cx| services.go_back(cx))
+            .into_any_element();
 
-        let mode_button =
-            crate::ui::play_controls::play_mode_button("liked-play-mode", &playback, self.shuffle_mode, &p)
-                .into_any_element();
+        let mode_button = crate::ui::play_controls::play_mode_button(
+            "liked-play-mode",
+            &playback,
+            self.shuffle_mode,
+            &p,
+        )
+        .into_any_element();
         let columns_button = {
             let page = cx.entity().downgrade();
             crate::ui::play_controls::columns_button(

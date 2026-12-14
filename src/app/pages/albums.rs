@@ -5,8 +5,8 @@ use std::{collections::HashMap, rc::Rc, sync::Arc};
 use dtk_gpui::theme::ActiveDtkTheme;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::{
-    AnyElement, Context, Entity, EventEmitter, Image, IntoElement, ParentElement,
-    Render, SharedString, Styled, Task, Window, div, prelude::*, px,
+    AnyElement, Context, Entity, EventEmitter, Image, IntoElement, ParentElement, Render,
+    SharedString, Styled, Task, Window, div, prelude::*, px,
 };
 
 use crate::{
@@ -22,8 +22,7 @@ use crate::{
     ui::{
         cover,
         icons::IconName,
-        strings,
-        theme,
+        strings, theme,
         track_list::{
             CoverLookup, MenuHandler, PlayHandler, TrackColumn, TrackColumns, TrackTable,
             filter_tracks, playlist_stat_labels,
@@ -87,7 +86,8 @@ impl AlbumsPage {
             }
         })
         .detach();
-        cx.observe(&services.artwork, |_, _, cx| cx.notify()).detach();
+        cx.observe(&services.artwork, |_, _, cx| cx.notify())
+            .detach();
         Self {
             services,
             filter_input,
@@ -266,10 +266,13 @@ impl AlbumsPage {
         let request = Tokio::spawn(cx, async move {
             let album = api.album(&request_id).await?;
             let tracks = api
-                .album_tracks(&request_id, &PageQuery {
-                    limit: Some(500),
-                    ..Default::default()
-                })
+                .album_tracks(
+                    &request_id,
+                    &PageQuery {
+                        limit: Some(500),
+                        ..Default::default()
+                    },
+                )
                 .await?;
             let artwork = api.album_artwork(&request_id, None).await.ok();
             Ok::<_, crate::services::api::ApiError>((album, tracks.items, artwork))
@@ -373,11 +376,7 @@ impl Render for AlbumsPage {
 }
 
 impl AlbumsPage {
-    fn render_grid(
-        &self,
-        p: &dtk_gpui::theme::Palette,
-        _cx: &mut Context<Self>,
-    ) -> AnyElement {
+    fn render_grid(&self, p: &dtk_gpui::theme::Palette, _cx: &mut Context<Self>) -> AnyElement {
         let cards = self
             .albums
             .iter()
@@ -430,18 +429,14 @@ impl AlbumsPage {
         } else {
             format!("{count} albums")
         };
-        let toolbar = div()
-            .flex()
-            .items_end()
-            .justify_between()
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(6.))
-                    .child(widgets::page_title(p, strings::albums()))
-                    .child(widgets::page_subtitle(p, count_label)),
-            );
+        let toolbar = div().flex().items_end().justify_between().child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(6.))
+                .child(widgets::page_title(p, strings::albums()))
+                .child(widgets::page_subtitle(p, count_label)),
+        );
 
         let body: AnyElement = if self.loading && self.albums.is_empty() {
             div()
@@ -454,8 +449,7 @@ impl AlbumsPage {
         } else if let Some(error) = &self.error {
             widgets::empty_state(p, IconName::TriangleAlert, error.clone()).into_any_element()
         } else if self.albums.is_empty() {
-            widgets::empty_state(p, IconName::DiscAlbum, strings::albums_empty())
-                .into_any_element()
+            widgets::empty_state(p, IconName::DiscAlbum, strings::albums_empty()).into_any_element()
         } else {
             div()
                 .flex()

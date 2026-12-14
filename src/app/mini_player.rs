@@ -646,23 +646,31 @@ impl MiniPlayer {
         self.persist_bounds(window.window_bounds().get_bounds(), cx);
         let shell = self.shell.clone();
         let window_bounds = shell.read(cx).main_bounds();
-        match super::open_main_window(shell.clone(), window_bounds, cx) {
+        // The main window opens through a task; keep the mini player until
+        // the replacement is ready, then drop this window.
+        let opening = super::open_main_window(shell.clone(), window_bounds, cx);
+        cx.spawn(async move |_, cx| match opening.await {
             Ok(handle) => {
                 let _ = handle.update(cx, |_, window, _| window.activate_window());
                 let _ = shell.update(cx, |shell, cx| {
+                    if let Some(mini) = shell.take_mini_window() {
+                        let _ = mini.update(cx, |_, window, _| window.remove_window());
+                    }
                     shell.clear_mini_window();
                     cx.notify();
                 });
-                window.remove_window();
             }
             Err(error) => {
                 log::error!("unable to restore the main window: {error:#}");
-                crate::ui::feedback::error(
-                    tr("Unable to open the main window", "无法打开主窗口"),
-                    cx,
-                );
+                cx.update(|cx| {
+                    crate::ui::feedback::error(
+                        tr("Unable to open the main window", "无法打开主窗口"),
+                        cx,
+                    );
+                });
             }
-        }
+        })
+        .detach();
     }
 }
 
@@ -839,16 +847,17 @@ pub fn open(
     playback: Entity<PlaybackController>,
     window: &mut Window,
     cx: &mut App,
-) -> anyhow::Result<AnyWindowHandle> {
+) -> Task<anyhow::Result<AnyWindowHandle>> {
     let window_bounds = mini_bounds(window, cx);
     let progress = cx.new(|_| SliderState::new().min(0.).max(1.).step(0.001));
     let pinned = cx
         .try_global::<LoadedClientConfig>()
         .map(|config| config.config.mini_player.pinned)
         .unwrap_or(true);
-    let handle = cx.open_window(
+    let requested_bounds = window_bounds;
+    let opening = cx.open_window(
         WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(window_bounds)),
+            window_bounds: Some(WindowBounds::Windowed(requested_bounds)),
             titlebar: None,
             focus: true,
             show: true,
@@ -882,24 +891,34 @@ pub fn open(
                     cx.background_executor()
                         .timer(Duration::from_millis(50))
                         .await;
-                    cx.update(move |cx| {
-                        let Some(mini) = shell.update(cx, |shell, _| shell.take_mini_window())
-                        else {
-                            // The cover restored the main window first.
-                            return;
-                        };
-                        let bounds = shell.read(cx).main_bounds();
-                        match super::open_main_window(shell.clone(), bounds, cx) {
-                            Ok(handle) => {
-                                let _ = handle.update(cx, |_, window, _| window.activate_window());
-                                let _ = mini.update(cx, |_, window, _| window.remove_window());
-                            }
-                            Err(error) => {
-                                log::error!("unable to reopen the main window: {error:#}");
-                                let _ = shell.update(cx, |shell, _| shell.track_mini_window(mini));
-                            }
+                    let Some(mini) =
+                        cx.update(|cx| shell.update(cx, |shell, _| shell.take_mini_window()))
+                    else {
+                        // The cover restored the main window first.
+                        return;
+                    };
+                    let bounds = cx.update(|cx| shell.read(cx).main_bounds());
+                    // Reopening runs as a task; keep the handle tracked
+                    // until the replacement window is actually up.
+                    match cx
+                        .update(|cx| super::open_main_window(shell.clone(), bounds, cx))
+                        .await
+                    {
+                        Ok(handle) => {
+                            let _ = handle.update(cx, |_, window, _| {
+                                window.activate_window();
+                            });
+                            let _ = mini.update(cx, |_, window, _| {
+                                window.remove_window();
+                            });
                         }
-                    });
+                        Err(error) => {
+                            log::error!("unable to reopen the main window: {error:#}");
+                            let _ = shell.update(cx, |shell, _| {
+                                shell.track_mini_window(mini);
+                            });
+                        }
+                    }
                 })
                 .detach();
                 false
@@ -960,11 +979,14 @@ pub fn open(
                 player
             })
         },
-    )?;
-    if let Ok(scale_factor) = handle.update(cx, |_, window, _| window.scale_factor()) {
-        crate::platform::ensure_window_origin("Romus", window_bounds, scale_factor);
-    }
-    Ok(handle.into())
+    );
+    cx.spawn(async move |cx| {
+        let handle = opening.await?;
+        if let Ok(scale_factor) = handle.update(cx, |_, window, _| window.scale_factor()) {
+            crate::platform::ensure_window_origin("Romus", requested_bounds, scale_factor);
+        }
+        Ok(handle.into())
+    })
 }
 
 fn mini_bounds(window: &Window, cx: &App) -> Bounds<Pixels> {

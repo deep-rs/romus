@@ -90,8 +90,13 @@ impl AudioPlayer {
         let source = source.into();
         let volume = normalize_volume(options.volume);
         let (sender, events) = async_channel::unbounded();
-        let session =
-            AudioSession::open(source.clone(), options.autoplay, volume, options.muted, sender)?;
+        let session = AudioSession::open(
+            source.clone(),
+            options.autoplay,
+            volume,
+            options.muted,
+            sender,
+        )?;
 
         cx.spawn(async move |this, cx| {
             while let Ok(event) = events.recv().await {

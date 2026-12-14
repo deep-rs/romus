@@ -606,7 +606,6 @@ fn paint_accent_wash(
     );
 }
 
-
 fn paint_ink_stage(
     window: &mut Window,
     ox: f32,
@@ -1401,7 +1400,16 @@ pub fn paint_mini_background(
         }
         if let Some((accent, secondary)) = accent {
             paint_accent_wash(
-                window, ox, oy, w, h, accent, secondary, false, style(theme).light, opacity,
+                window,
+                ox,
+                oy,
+                w,
+                h,
+                accent,
+                secondary,
+                false,
+                style(theme).light,
+                opacity,
             );
         }
         return;
@@ -1749,7 +1757,16 @@ pub fn paint_mini_background(
     }
     if let Some((accent, secondary)) = accent {
         paint_accent_wash(
-            window, ox, oy, w, h, accent, secondary, true, style(theme).light, opacity,
+            window,
+            ox,
+            oy,
+            w,
+            h,
+            accent,
+            secondary,
+            true,
+            style(theme).light,
+            opacity,
         );
     }
 }
@@ -1877,18 +1894,18 @@ pub fn paint_progress(
     let ox = bounds.origin.x.as_f32();
     let oy = bounds.origin.y.as_f32();
     match theme {
-        PlayerTheme::Ink => {
-            paint_ink_progress(window, ox, oy, w, h, visual, ratio, dt, playing, hover, accent)
-        }
-        PlayerTheme::Cyber => {
-            paint_cyber_progress(window, ox, oy, w, h, visual, ratio, dt, playing, hover, accent)
-        }
-        PlayerTheme::Dj => {
-            paint_dj_progress(window, ox, oy, w, h, visual, ratio, dt, playing, hover, accent)
-        }
-        PlayerTheme::Vapor => {
-            paint_vapor_progress(window, ox, oy, w, h, visual, ratio, dt, playing, hover, accent)
-        }
+        PlayerTheme::Ink => paint_ink_progress(
+            window, ox, oy, w, h, visual, ratio, dt, playing, hover, accent,
+        ),
+        PlayerTheme::Cyber => paint_cyber_progress(
+            window, ox, oy, w, h, visual, ratio, dt, playing, hover, accent,
+        ),
+        PlayerTheme::Dj => paint_dj_progress(
+            window, ox, oy, w, h, visual, ratio, dt, playing, hover, accent,
+        ),
+        PlayerTheme::Vapor => paint_vapor_progress(
+            window, ox, oy, w, h, visual, ratio, dt, playing, hover, accent,
+        ),
         PlayerTheme::Classic => {}
     }
 }
@@ -1949,12 +1966,8 @@ fn paint_ink_progress(
     }
     let ink_top = rgb(0x3a3226);
     let ink_bottom = rgb(0x1d1811);
-    let primary = accent
-        .map(|value| value.0)
-        .unwrap_or_else(|| rgb(0xa53326));
-    let gold = accent
-        .map(|value| value.1)
-        .unwrap_or_else(|| rgb(0xa97e3f));
+    let primary = accent.map(|value| value.0).unwrap_or_else(|| rgb(0xa53326));
+    let gold = accent.map(|value| value.1).unwrap_or_else(|| rgb(0xa97e3f));
     let bars = visual.bars.clone();
     // Ink wash under the played bars.
     let mut wash = PathBuilder::fill();
@@ -2001,13 +2014,7 @@ fn paint_ink_progress(
                     wobble,
                 ),
             );
-            fill_circle(
-                window,
-                x,
-                base - bar_height,
-                1.2,
-                Rgba { a: 0.72, ..gold },
-            );
+            fill_circle(window, x, base - bar_height, 1.2, Rgba { a: 0.72, ..gold });
         } else {
             fill_rect(
                 window,
@@ -2113,7 +2120,10 @@ fn paint_ink_progress(
                 particle.x,
                 particle.y,
                 particle.size * (0.5 + alpha * 0.5),
-                Rgba { a: alpha * 0.8, ..gold },
+                Rgba {
+                    a: alpha * 0.8,
+                    ..gold
+                },
             ),
             _ => fill_circle(
                 window,
@@ -2181,9 +2191,7 @@ fn paint_cyber_progress(
     let energy = visual.energy;
     let cyan = accent.map(|value| value.0).unwrap_or_else(|| rgb(0x24f0ff));
     let blue = rgb(0x6f8dff);
-    let magenta = accent
-        .map(|value| value.1)
-        .unwrap_or_else(|| rgb(0xff2bd6));
+    let magenta = accent.map(|value| value.1).unwrap_or_else(|| rgb(0xff2bd6));
     // Baseline ticks.
     for index in 0..((w / 26.) as usize) {
         fill_rect(
@@ -2453,12 +2461,8 @@ fn paint_dj_progress(
             a: 0.06,
         },
     );
-    let hot_mid = accent
-        .map(|value| value.0)
-        .unwrap_or_else(|| rgb(0xff8a1f));
-    let hot_end = accent
-        .map(|value| value.1)
-        .unwrap_or_else(|| rgb(0xff4d6d));
+    let hot_mid = accent.map(|value| value.0).unwrap_or_else(|| rgb(0xff8a1f));
+    let hot_end = accent.map(|value| value.1).unwrap_or_else(|| rgb(0xff4d6d));
     let hot_start = with_alpha(hot_mid, 0.55);
     let bars = visual.bars_for(count);
     for (index, bar) in bars.iter_mut().enumerate() {
@@ -2721,15 +2725,11 @@ fn paint_vapor_progress(
             },
         );
     }
-    let pastel_start = accent
-        .map(|value| value.0)
-        .unwrap_or_else(|| rgb(0xff7ad9));
+    let pastel_start = accent.map(|value| value.0).unwrap_or_else(|| rgb(0xff7ad9));
     let pastel_mid = accent
         .map(|value| mix(value.0, value.1, 0.5))
         .unwrap_or_else(|| rgb(0xd7a6ff));
-    let pastel_end = accent
-        .map(|value| value.1)
-        .unwrap_or_else(|| rgb(0x66e0ff));
+    let pastel_end = accent.map(|value| value.1).unwrap_or_else(|| rgb(0x66e0ff));
     let bars = visual.bars_for(count);
     for (index, bar) in bars.iter_mut().enumerate() {
         let x = ox + (index as f32 + 0.5) * pitch;
@@ -3270,7 +3270,13 @@ pub fn paint_mini_progress(
                 rgb(0xe8dccb),
             );
             fill_rect(window, play_x - 3., rail_y - 7., 6., 4., 2., rgb(0xfff8ee));
-            fill_circle(window, play_x, rail_y, 1.4, accent.map(|value| value.0).unwrap_or_else(|| rgb(0xff8a1f)));
+            fill_circle(
+                window,
+                play_x,
+                rail_y,
+                1.4,
+                accent.map(|value| value.0).unwrap_or_else(|| rgb(0xff8a1f)),
+            );
         }
         PlayerTheme::Vapor => {
             let count = ((w / 7.) as usize).max(10);
@@ -3360,7 +3366,13 @@ pub fn paint_mini_progress(
                 rgb(0xffd7ea),
             );
             fill_rect(window, play_x - 5., rail_y - 6., 10., 4., 2., rgb(0xfff8ee));
-            fill_circle(window, play_x, rail_y, 1.2, accent.map(|value| value.0).unwrap_or_else(|| rgb(0xff7ad9)));
+            fill_circle(
+                window,
+                play_x,
+                rail_y,
+                1.2,
+                accent.map(|value| value.0).unwrap_or_else(|| rgb(0xff7ad9)),
+            );
         }
         PlayerTheme::Classic => {}
     }

@@ -191,7 +191,9 @@ pub(super) enum OutputStatus {
     Ok,
     /// The stream is unusable, but playback can continue from the current
     /// position after a new stream is opened.
-    Interrupted { reason: String },
+    Interrupted {
+        reason: String,
+    },
 }
 
 struct AudioQueue {

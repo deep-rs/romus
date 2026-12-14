@@ -20,7 +20,8 @@ use crate::{
         library_api,
     },
     ui::{
-        icons::IconName, strings, theme,
+        icons::IconName,
+        strings, theme,
         track_list::{MenuHandler, PlayHandler, TrackColumns, TrackTable},
         widgets,
     },
@@ -234,11 +235,7 @@ impl Render for SongsPage {
                             .on_click(cx.listener(|page, _, _, cx| {
                                 page.toggle_title_sort(cx);
                             }))
-                            .child(crate::ui::icons::icon(
-                                sort_icon,
-                                16.,
-                                theme::muted(&p),
-                            )),
+                            .child(crate::ui::icons::icon(sort_icon, 16., theme::muted(&p))),
                     ),
             );
 
@@ -255,17 +252,13 @@ impl Render for SongsPage {
         } else if self.tracks.is_empty() {
             widgets::empty_state(&p, IconName::Music, strings::songs_empty()).into_any_element()
         } else {
-            let table = TrackTable::new(
-                &self.tracks,
-                None,
-                self.play_handler(),
-                self.menu_handler(),
-            )
-            .columns(TrackColumns::compact())
-            .render(&p)
-            .rounded(px(8.))
-            .border_1()
-            .border_color(theme::separator(&p));
+            let table =
+                TrackTable::new(&self.tracks, None, self.play_handler(), self.menu_handler())
+                    .columns(TrackColumns::compact())
+                    .render(&p)
+                    .rounded(px(8.))
+                    .border_1()
+                    .border_color(theme::separator(&p));
             table.into_any_element()
         };
 

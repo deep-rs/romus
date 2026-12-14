@@ -1063,16 +1063,8 @@ fn channel_meters(
         PlayerTheme::Vapor => (style.accent2, style.accent, style.text),
         PlayerTheme::Classic => unreachable!(),
     };
-    stereo_vu_element(
-        time,
-        playing,
-        player_height,
-        bottom,
-        top,
-        label_color,
-        true,
-    )
-    .into_any_element()
+    stereo_vu_element(time, playing, player_height, bottom, top, label_color, true)
+        .into_any_element()
 }
 
 /// Two-channel L/R VU meters shared by the themed player and the classic bar.
@@ -1126,15 +1118,11 @@ pub(crate) fn stereo_vu_element(
             let k = from_bottom as f32 / (segments - 1) as f32;
             let color = mix_rgba(bottom, top, k);
             track = track.child(
-                div()
-                    .w_full()
-                    .h(px(seg_h))
-                    .rounded(px(0.5))
-                    .bg(Rgba {
-                        a: if lit_segment { 0.96 } else { 0.10 },
-                        ..color
-                    }
-                    .hsla()),
+                div().w_full().h(px(seg_h)).rounded(px(0.5)).bg(Rgba {
+                    a: if lit_segment { 0.96 } else { 0.10 },
+                    ..color
+                }
+                .hsla()),
             );
         }
         div()
@@ -1147,7 +1135,13 @@ pub(crate) fn stereo_vu_element(
                 div()
                     .text_size(px(7.))
                     .font_family(player_theme::mono_family())
-                    .text_color(Rgba { a: 0.7, ..label_color }.hsla())
+                    .text_color(
+                        Rgba {
+                            a: 0.7,
+                            ..label_color
+                        }
+                        .hsla(),
+                    )
                     .child(label),
             )
     };

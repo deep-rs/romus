@@ -5,8 +5,8 @@ use std::{collections::HashMap, rc::Rc, sync::Arc};
 use dtk_gpui::theme::ActiveDtkTheme;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::{
-    AnyElement, Context, Entity, EventEmitter, Image, IntoElement, ParentElement,
-    Render, SharedString, Styled, Task, Window, div, prelude::*, px,
+    AnyElement, Context, Entity, EventEmitter, Image, IntoElement, ParentElement, Render,
+    SharedString, Styled, Task, Window, div, prelude::*, px,
 };
 
 use crate::{
@@ -22,8 +22,7 @@ use crate::{
     ui::{
         cover,
         icons::IconName,
-        strings,
-        theme,
+        strings, theme,
         track_list::{
             CoverLookup, MenuHandler, PlayHandler, TrackColumn, TrackColumns, TrackTable,
             filter_tracks, playlist_stat_labels,
@@ -89,7 +88,8 @@ impl ArtistsPage {
             }
         })
         .detach();
-        cx.observe(&services.artwork, |_, _, cx| cx.notify()).detach();
+        cx.observe(&services.artwork, |_, _, cx| cx.notify())
+            .detach();
         Self {
             services,
             filter_input,
@@ -260,16 +260,22 @@ impl ArtistsPage {
         let request = Tokio::spawn(cx, async move {
             let artist = api.artist(&request_id).await?;
             let albums = api
-                .artist_albums(&request_id, &PageQuery {
-                    limit: Some(100),
-                    ..Default::default()
-                })
+                .artist_albums(
+                    &request_id,
+                    &PageQuery {
+                        limit: Some(100),
+                        ..Default::default()
+                    },
+                )
                 .await?;
             let tracks = api
-                .artist_tracks(&request_id, &PageQuery {
-                    limit: Some(200),
-                    ..Default::default()
-                })
+                .artist_tracks(
+                    &request_id,
+                    &PageQuery {
+                        limit: Some(200),
+                        ..Default::default()
+                    },
+                )
                 .await?;
             let artwork = api.artist_artwork(&request_id, None).await.ok();
             Ok::<_, crate::services::api::ApiError>((artist, albums.items, tracks.items, artwork))
@@ -441,7 +447,10 @@ impl ArtistsPage {
                 let name: SharedString = artist.name.clone().into();
                 let image = self.covers.get(&artist.id).cloned();
                 let meta = if crate::i18n::is_simplified_chinese() {
-                    format!("{} 张专辑 · {} 首歌曲", artist.album_count, artist.track_count)
+                    format!(
+                        "{} 张专辑 · {} 首歌曲",
+                        artist.album_count, artist.track_count
+                    )
                 } else {
                     format!(
                         "{} albums · {} songs",
@@ -508,14 +517,9 @@ impl ArtistsPage {
         } else if let Some(error) = &self.error {
             widgets::empty_state(p, IconName::TriangleAlert, error.clone()).into_any_element()
         } else if self.artists.is_empty() {
-            widgets::empty_state(p, IconName::MicVocal, strings::artists_empty())
-                .into_any_element()
+            widgets::empty_state(p, IconName::MicVocal, strings::artists_empty()).into_any_element()
         } else {
-            div()
-                .flex()
-                .flex_col()
-                .children(rows)
-                .into_any_element()
+            div().flex().flex_col().children(rows).into_any_element()
         };
 
         div()
@@ -679,13 +683,7 @@ impl ArtistsPage {
                 .flex_col()
                 .gap(px(10.))
                 .child(widgets::section_title(p, strings::albums()))
-                .child(
-                    div()
-                        .flex()
-                        .flex_wrap()
-                        .gap(px(12.))
-                        .children(album_cards),
-                )
+                .child(div().flex().flex_wrap().gap(px(12.)).children(album_cards))
                 .into_any_element()
         };
 

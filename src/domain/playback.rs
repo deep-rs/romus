@@ -1,5 +1,5 @@
-use gpui_kit::SharedString;
 use crate::audio::{PlaybackState as MediaPlaybackState, PlaybackTimeline};
+use gpui_kit::SharedString;
 
 use super::track::TrackInfo;
 

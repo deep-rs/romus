@@ -8,8 +8,7 @@ use std::rc::Rc;
 use dtk_gpui::theme::{ActiveDtkTheme, Palette};
 use gpui_kit::{
     AnyElement, App, AppContext, BoxShadow, Context, ElementId, Entity, Global, IntoElement,
-    MouseButton, Pixels, Point, Render, SharedString, Window, div, prelude::*, px,
-    rgba,
+    MouseButton, Pixels, Point, Render, SharedString, Window, div, prelude::*, px, rgba,
 };
 
 use super::{icons::IconName, theme};
@@ -151,17 +150,13 @@ impl Render for ContextMenu {
                     .flex_col()
                     .when(separator, |column| {
                         column.child(
-                            div()
-                                .h(px(9.))
-                                .flex()
-                                .items_center()
-                                .child(
-                                    div()
-                                        .h(px(1.))
-                                        .mx(px(6.))
-                                        .w_full()
-                                        .bg(theme::separator(&p2)),
-                                ),
+                            div().h(px(9.)).flex().items_center().child(
+                                div()
+                                    .h(px(1.))
+                                    .mx(px(6.))
+                                    .w_full()
+                                    .bg(theme::separator(&p2)),
+                            ),
                         )
                     })
                     .child(
@@ -283,11 +278,7 @@ pub fn layer(cx: &mut App) -> AnyElement {
     cx.global::<GlobalMenu>().0.clone().into_any_element()
 }
 
-pub fn open(
-    position: Point<Pixels>,
-    items: Vec<MenuItem>,
-    cx: &mut App,
-) {
+pub fn open(position: Point<Pixels>, items: Vec<MenuItem>, cx: &mut App) {
     if items.is_empty() {
         return;
     }

@@ -17,8 +17,7 @@ use symphonia::core::{
     codecs::audio::{AudioDecoder, AudioDecoderOptions},
     errors::Error as SymphoniaError,
     formats::{
-        FormatOptions, FormatReader, SeekMode as SymphoniaSeekMode, SeekTo, TrackType,
-        probe::Hint,
+        FormatOptions, FormatReader, SeekMode as SymphoniaSeekMode, SeekTo, TrackType, probe::Hint,
     },
     io::{MediaSourceStream, MediaSourceStreamOptions},
     meta::MetadataOptions,
@@ -151,7 +150,9 @@ impl AudioSession {
     }
 
     pub(super) fn set_volume(&self, volume: f64) {
-        self.desired.volume.store(volume.to_bits(), Ordering::Release);
+        self.desired
+            .volume
+            .store(volume.to_bits(), Ordering::Release);
         if let Some(output) = self.output() {
             output.set_volume(volume);
         }
@@ -356,13 +357,8 @@ fn playback_worker(
                     end_of_stream = false;
                     ended_emitted = false;
 
-                    match reopen_output_at(
-                        position,
-                        channels,
-                        sample_rate,
-                        desired,
-                        shared_output,
-                    )? {
+                    match reopen_output_at(position, channels, sample_rate, desired, shared_output)?
+                    {
                         Some(reopened) => output = Some(reopened),
                         None => return Ok(()),
                     }
@@ -672,12 +668,7 @@ fn audio_info(
 }
 
 fn symphonia_error(context: impl std::fmt::Display, error: SymphoniaError) -> MediaError {
-    MediaError::from_error(
-        MediaErrorKind::Decode,
-        MediaRecovery::None,
-        context,
-        error,
-    )
+    MediaError::from_error(MediaErrorKind::Decode, MediaRecovery::None, context, error)
 }
 
 fn std_duration(time: SymphoniaTime) -> Option<Duration> {
@@ -685,7 +676,5 @@ fn std_duration(time: SymphoniaTime) -> Option<Duration> {
     if nanos < 0 {
         return None;
     }
-    u64::try_from(nanos)
-        .ok()
-        .map(Duration::from_nanos)
+    u64::try_from(nanos).ok().map(Duration::from_nanos)
 }

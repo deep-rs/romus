@@ -1,8 +1,8 @@
 use std::{collections::HashMap, path::PathBuf, time::Duration};
 
+use crate::runtime::Tokio;
 use crate::ui::feedback as toast;
 use gpui_kit::{Entity, EventEmitter, PathPromptOptions, Task, Window};
-use crate::runtime::Tokio;
 use uuid::Uuid;
 
 use crate::services::{

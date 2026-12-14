@@ -4,8 +4,8 @@ use std::{collections::HashMap, rc::Rc, sync::Arc};
 
 use dtk_gpui::theme::ActiveDtkTheme;
 use gpui_kit::{
-    Context, EventEmitter, Image, IntoElement, ParentElement, Render,
-    SharedString, Styled, Task, Window, div, prelude::*, px,
+    Context, EventEmitter, Image, IntoElement, ParentElement, Render, SharedString, Styled, Task,
+    Window, div, prelude::*, px,
 };
 
 use crate::{
@@ -20,8 +20,7 @@ use crate::{
     ui::{
         cover,
         icons::IconName,
-        strings,
-        theme,
+        strings, theme,
         track_list::{MenuHandler, PlayHandler, TrackColumns, TrackTable},
         widgets,
     },
@@ -286,17 +285,15 @@ impl HomePage {
                         tr("Pick up where you left off", "重拾你的音乐收藏"),
                     )),
             )
-            .child(
-                widgets::text_button(
-                    "home-import",
-                    tr("Import music", "导入音乐"),
-                    p,
-                    move |_, _, cx| {
-                        let imports = services.imports.clone();
-                        imports.update(cx, |imports, cx| imports.select_files(cx));
-                    },
-                )
-            )
+            .child(widgets::text_button(
+                "home-import",
+                tr("Import music", "导入音乐"),
+                p,
+                move |_, _, cx| {
+                    let imports = services.imports.clone();
+                    imports.update(cx, |imports, cx| imports.select_files(cx));
+                },
+            ))
     }
 
     fn section_header(
@@ -313,9 +310,14 @@ impl HomePage {
             .child(widgets::section_title(p, title))
             .when_some(page, |row, page| {
                 row.child(
-                    widgets::text_button("show-all", tr("View all", "查看全部"), p, move |_, _, cx| {
-                        services.navigate(page.clone(), cx);
-                    })
+                    widgets::text_button(
+                        "show-all",
+                        tr("View all", "查看全部"),
+                        p,
+                        move |_, _, cx| {
+                            services.navigate(page.clone(), cx);
+                        },
+                    )
                     .text_size(px(12.)),
                 )
             })
@@ -402,11 +404,7 @@ impl HomePage {
             .flex()
             .flex_col()
             .gap(px(12.))
-            .child(self.section_header(
-                p,
-                tr("Recently played", "最近播放"),
-                Some(Page::Songs),
-            ))
+            .child(self.section_header(p, tr("Recently played", "最近播放"), Some(Page::Songs)))
             .when(empty, |section| {
                 section.child(widgets::empty_state(
                     p,

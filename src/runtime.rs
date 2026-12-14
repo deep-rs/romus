@@ -5,10 +5,7 @@
 //! executor through a join handle, so dropping the GPUI `Task` cancels the
 //! Tokio task just like the original integration.
 
-use std::{
-    future::Future,
-    sync::OnceLock,
-};
+use std::{future::Future, sync::OnceLock};
 
 use gpui_kit::{AppContext, Task};
 use tokio::{runtime::Handle, task::JoinError};

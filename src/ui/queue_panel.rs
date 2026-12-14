@@ -1,10 +1,7 @@
 //! "Play queue" side panel: current track plus what plays next.
 
 use dtk_gpui::theme::Palette;
-use gpui_kit::{
-    AnyElement, App, Entity, IntoElement, ParentElement, Styled, div,
-    prelude::*, px,
-};
+use gpui_kit::{AnyElement, App, Entity, IntoElement, ParentElement, Styled, div, prelude::*, px};
 
 use crate::{
     i18n::tr,
@@ -19,9 +16,14 @@ pub fn render(playback: &Entity<PlaybackController>, p: &Palette, cx: &App) -> A
 
     let clear = {
         let playback = playback.clone();
-        widgets::text_button("queue-clear-up-next", tr("Clear", "清空"), p, move |_, _, cx| {
-            playback.update(cx, |playback, cx| playback.clear_up_next(cx));
-        })
+        widgets::text_button(
+            "queue-clear-up-next",
+            tr("Clear", "清空"),
+            p,
+            move |_, _, cx| {
+                playback.update(cx, |playback, cx| playback.clear_up_next(cx));
+            },
+        )
     };
 
     let header = div()
@@ -81,9 +83,7 @@ pub fn render(playback: &Entity<PlaybackController>, p: &Palette, cx: &App) -> A
                 .items_center()
                 .gap(px(10.))
                 .cursor_pointer()
-                .when(selected, |row| {
-                    row.bg(crate::ui::theme::overlay(p, 0.06))
-                })
+                .when(selected, |row| row.bg(crate::ui::theme::overlay(p, 0.06)))
                 .hover(move |row| row.bg(hover))
                 .on_click(move |_, _, cx| {
                     playback_row.update(cx, |playback, cx| playback.play_queue_key(key, cx));
@@ -148,11 +148,7 @@ pub fn render(playback: &Entity<PlaybackController>, p: &Palette, cx: &App) -> A
                             playback_remove
                                 .update(cx, |playback, cx| playback.remove_queue_key(key, cx));
                         })
-                        .child(crate::ui::icons::icon(
-                            IconName::X,
-                            12.,
-                            theme::muted(p),
-                        )),
+                        .child(crate::ui::icons::icon(IconName::X, 12., theme::muted(p))),
                 )
                 .into_any_element()
         })
@@ -186,8 +182,12 @@ pub fn render(playback: &Entity<PlaybackController>, p: &Palette, cx: &App) -> A
         );
 
     let body: AnyElement = if queue.items.is_empty() {
-        widgets::empty_state(p, IconName::ListMusic, tr("The queue is empty", "播放队列为空"))
-            .into_any_element()
+        widgets::empty_state(
+            p,
+            IconName::ListMusic,
+            tr("The queue is empty", "播放队列为空"),
+        )
+        .into_any_element()
     } else {
         div()
             .id("queue-scroll")

@@ -1,9 +1,6 @@
 //! Application notifications, rendered like DTK floating messages.
 
-use std::{
-    collections::VecDeque,
-    time::Duration,
-};
+use std::{collections::VecDeque, time::Duration};
 
 use dtk_gpui::theme::ActiveDtkTheme;
 use gpui_kit::{
@@ -130,11 +127,7 @@ impl Render for Feedback {
                         .text_color(rgba(0xffffffb0))
                         .hover(|style| style.bg(rgba(0xffffff1a)))
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            if this
-                                .current
-                                .as_ref()
-                                .is_some_and(|notice| notice.id == id)
-                            {
+                            if this.current.as_ref().is_some_and(|notice| notice.id == id) {
                                 this.advance(cx);
                             }
                         }))
@@ -194,11 +187,7 @@ pub fn error(message: impl Into<SharedString>, cx: &mut App) {
 pub fn clear_error(cx: &mut App) {
     let feedback = cx.global::<GlobalFeedback>().0.clone();
     feedback.update(cx, |feedback, cx| {
-        if feedback
-            .current
-            .as_ref()
-            .is_some_and(|notice| notice.error)
-        {
+        if feedback.current.as_ref().is_some_and(|notice| notice.error) {
             feedback.advance(cx);
         }
     });
@@ -207,13 +196,6 @@ pub fn clear_error(cx: &mut App) {
 fn show(text: SharedString, error: bool, cx: &mut App) {
     let feedback = cx.global::<GlobalFeedback>().0.clone();
     feedback.update(cx, |feedback, cx| {
-        feedback.push(
-            Notice {
-                id: 0,
-                text,
-                error,
-            },
-            cx,
-        )
+        feedback.push(Notice { id: 0, text, error }, cx)
     });
 }

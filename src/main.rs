@@ -59,24 +59,24 @@ fn main() -> ExitCode {
             gpui_apple_music_demo::ui::menu::init(cx);
 
             let bounds = restored_main_window_bounds(&loaded_config, cx);
-            let handle = cx
-                .open_window(
-                    main_window_options(bounds),
-                    move |window, cx| {
-                        window.set_window_title("Romus");
-                        cx.new(|cx| MusicApp::new(window, theme_mode, cx))
-                    },
-                )
-                .expect("failed to open Romus");
-            if let WindowBounds::Windowed(windowed) = bounds
-                && let Ok(scale_factor) = handle.update(cx, |_, window, _| window.scale_factor())
-            {
-                gpui_apple_music_demo::platform::ensure_window_origin(
-                    "Romus",
-                    windowed,
-                    scale_factor,
-                );
-            }
+            let opening = cx.open_window(main_window_options(bounds), move |window, cx| {
+                window.set_window_title("Romus");
+                cx.new(|cx| MusicApp::new(window, theme_mode, cx))
+            });
+            cx.spawn(async move |cx| {
+                let handle = opening.await.expect("failed to open Romus");
+                if let WindowBounds::Windowed(windowed) = bounds
+                    && let Ok(scale_factor) =
+                        handle.update(cx, |_, window, _| window.scale_factor())
+                {
+                    gpui_apple_music_demo::platform::ensure_window_origin(
+                        "Romus",
+                        windowed,
+                        scale_factor,
+                    );
+                }
+            })
+            .detach();
             cx.activate(true);
         });
     ExitCode::SUCCESS

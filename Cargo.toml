@@ -1,6 +1,6 @@
 [package]
 name = "gpui-apple-music-demo"
-version = "0.3.5"
+version = "0.3.6"
 edition = "2024"
 license = "MIT"
 readme = "README.md"
@@ -15,10 +15,10 @@ default-members = ["."]
 resolver = "3"
 
 [dependencies]
-# GPUI Kit 0.11（gpui-pre 内核 + gpui-base + gpui-component）与 DTK 控件库。
-# dtk-gpui v0.1.1 以远端 git 依赖引入（固定 rev，保证可复现）。
-gpui-kit = "0.11.0"
-dtk-gpui = { git = "https://github.com/re2zero/dtk-gpui.git", rev = "002e2b41f5b957067000500789d54d11b6d79bfa" }
+# GPUI Kit 0.13（gpui-fast 渲染内核 + gpui-base + gpui-component）与 DTK 控件库。
+# dtk-gpui v0.2.2 以远端 git 依赖引入（固定 rev，保证可复现）。
+gpui-kit = { version = "0.13.0", features = ["gpui-fast"] }
+dtk-gpui = { git = "https://github.com/re2zero/dtk-gpui.git", rev = "08a15646ba55d86c49956b42ff60186d8121ecb2" }
 
 anyhow = "1"
 async-channel = "2.5"

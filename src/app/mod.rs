@@ -10,7 +10,7 @@ use dtk_gpui::theme::ColorType;
 use dtk_gpui::widgets::WindowFrame;
 use gpui_kit::{
     AnyWindowHandle, App, AppContext, Bounds, Context, Entity, IntoElement, ParentElement, Pixels,
-    Render, SharedString, Size, Styled, TitlebarOptions, Window, WindowBackgroundAppearance,
+    Render, SharedString, Size, Styled, Task, TitlebarOptions, Window, WindowBackgroundAppearance,
     WindowBounds, WindowDecorations, WindowOptions, point, px, size,
 };
 
@@ -109,7 +109,10 @@ pub fn restored_main_window_bounds(config: &LoadedClientConfig, cx: &App) -> Win
         return WindowBounds::Windowed(centered_bounds(default_window_size(), cx));
     };
     let window_size = size(
-        px(saved.width.unwrap_or(DEFAULT_WINDOW_WIDTH).max(MIN_WINDOW_WIDTH)),
+        px(saved
+            .width
+            .unwrap_or(DEFAULT_WINDOW_WIDTH)
+            .max(MIN_WINDOW_WIDTH)),
         px(saved
             .height
             .unwrap_or(DEFAULT_WINDOW_HEIGHT)
@@ -175,18 +178,23 @@ pub fn open_main_window(
     shell: Entity<Shell>,
     window_bounds: WindowBounds,
     cx: &mut App,
-) -> anyhow::Result<AnyWindowHandle> {
-    let handle = cx.open_window(main_window_options(window_bounds), move |window, cx| {
+) -> Task<Result<AnyWindowHandle, anyhow::Error>> {
+    // gpui-kit 0.13 opens windows through a task that resolves once the
+    // window is up; wrapping the open keeps the old call-site semantics.
+    let opening = cx.open_window(main_window_options(window_bounds), move |window, cx| {
         window.set_window_title("Romus");
         shell.update(cx, |shell, cx| shell.attach_window(window, cx));
         cx.new(|_| MusicApp::from_shell(shell))
-    })?;
-    if let WindowBounds::Windowed(bounds) = window_bounds
-        && let Ok(scale_factor) = handle.update(cx, |_, window, _| window.scale_factor())
-    {
-        crate::platform::ensure_window_origin("Romus", bounds, scale_factor);
-    }
-    Ok(handle.into())
+    });
+    cx.spawn(async move |cx| {
+        let handle = opening.await?;
+        if let WindowBounds::Windowed(bounds) = window_bounds
+            && let Ok(scale_factor) = handle.update(cx, |_, window, _| window.scale_factor())
+        {
+            crate::platform::ensure_window_origin("Romus", bounds, scale_factor);
+        }
+        Ok(handle.into())
+    })
 }
 
 impl Render for MusicApp {

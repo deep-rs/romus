@@ -5,8 +5,8 @@ use std::{collections::HashMap, rc::Rc, sync::Arc};
 use dtk_gpui::theme::ActiveDtkTheme;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::{
-    AnyElement, Context, Entity, EventEmitter, Image, IntoElement, ParentElement,
-    Point, Pixels, Render, SharedString, Styled, Task, WeakEntity, Window, div, prelude::*, px,
+    AnyElement, Context, Entity, EventEmitter, Image, IntoElement, ParentElement, Pixels, Point,
+    Render, SharedString, Styled, Task, WeakEntity, Window, div, prelude::*, px,
 };
 
 use crate::{
@@ -14,17 +14,12 @@ use crate::{
     domain::Page,
     i18n::tr,
     runtime::Tokio,
-    services::online::{
-        self, OnlineAccount, OnlinePlaylist,
-        sized_cover_url, track_for_song,
-    },
+    services::online::{self, OnlineAccount, OnlinePlaylist, sized_cover_url, track_for_song},
     state::QueueOrigin,
     ui::{
-        cover,
-        feedback,
+        cover, feedback,
         icons::IconName,
-        menu,
-        theme,
+        menu, theme,
         track_list::{
             CoverLookup, MenuHandler, PlayHandler, TrackColumn, TrackColumns, TrackTable,
             filter_tracks, playlist_stat_labels,
@@ -81,7 +76,8 @@ impl OnlinePage {
             cx.notify();
         })
         .detach();
-        cx.observe(&services.artwork, |_, _, cx| cx.notify()).detach();
+        cx.observe(&services.artwork, |_, _, cx| cx.notify())
+            .detach();
         Self {
             services,
             filter_input,
@@ -273,13 +269,10 @@ impl OnlinePage {
                             page.covers.insert(url, image);
                         }
                         let service = online::shared();
-                        let persist = playlist.subscribed
-                            || service.is_saved_playlist(playlist.id);
+                        let persist = playlist.subscribed || service.is_saved_playlist(playlist.id);
                         page.playlist_tracks = songs
                             .iter()
-                            .map(|song| {
-                                track_for_song(song, persist, service.is_liked(song.id))
-                            })
+                            .map(|song| track_for_song(song, persist, service.is_liked(song.id)))
                             .collect();
                         page.playlist = Some(playlist);
                         page.error = None;
@@ -492,9 +485,7 @@ fn online_track_menu(
             .on_select({
                 let playback = services.playback.clone();
                 move |_, cx| {
-                    playback.update(cx, |playback, cx| {
-                        playback.enqueue(queue_track.clone(), cx)
-                    });
+                    playback.update(cx, |playback, cx| playback.enqueue(queue_track.clone(), cx));
                 }
             }),
     ];
@@ -668,13 +659,13 @@ impl OnlinePage {
                 widgets::empty_state(p, IconName::Compass, tr("Loading…", "正在加载…"))
                     .into_any_element()
             } else if let Some(error) = &self.error {
-                widgets::empty_state(p, IconName::TriangleAlert, error.clone())
-                    .into_any_element()
+                widgets::empty_state(p, IconName::TriangleAlert, error.clone()).into_any_element()
             } else if playlists.is_empty() && charts.is_empty() {
-                widgets::empty_state(p, IconName::Compass, tr(
-                    "Nothing to show right now",
-                    "暂时没有内容",
-                ))
+                widgets::empty_state(
+                    p,
+                    IconName::Compass,
+                    tr("Nothing to show right now", "暂时没有内容"),
+                )
                 .into_any_element()
             } else {
                 div()
@@ -695,13 +686,7 @@ impl OnlinePage {
                                         tr("Recommended playlists", "推荐歌单")
                                     },
                                 ))
-                                .child(
-                                    div()
-                                        .flex()
-                                        .flex_wrap()
-                                        .gap(px(14.))
-                                        .children(cards),
-                                ),
+                                .child(div().flex().flex_wrap().gap(px(14.)).children(cards)),
                         )
                     })
                     .when(!chart_rows.is_empty(), |column| {
@@ -766,10 +751,7 @@ impl OnlinePage {
                 .cursor_pointer()
                 .hover(move |row| row.bg(hover))
                 .on_click(move |_, _, cx| {
-                    services.navigate(
-                        Page::OnlinePlaylist(SharedString::from(id.to_string())),
-                        cx,
-                    );
+                    services.navigate(Page::OnlinePlaylist(SharedString::from(id.to_string())), cx);
                 })
                 .child(cover::cover(image.as_ref(), 44., 4., p))
                 .child(
@@ -808,10 +790,7 @@ impl OnlinePage {
             .cursor_pointer()
             .hover(move |card| card.bg(hover))
             .on_click(move |_, _, cx| {
-                services.navigate(
-                    Page::OnlinePlaylist(SharedString::from(id.to_string())),
-                    cx,
-                );
+                services.navigate(Page::OnlinePlaylist(SharedString::from(id.to_string())), cx);
             })
             .child(cover::cover(image.as_ref(), 152., 6., p))
             .child(
@@ -833,11 +812,7 @@ impl OnlinePage {
             .into_any_element()
     }
 
-    fn render_playlist(
-        &self,
-        p: &dtk_gpui::theme::Palette,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
+    fn render_playlist(&self, p: &dtk_gpui::theme::Palette, cx: &mut Context<Self>) -> AnyElement {
         let services = self.services.clone();
         let playback = self.services.playback.clone();
         let back = {
@@ -1018,10 +993,8 @@ impl OnlinePage {
         };
         let back = {
             let services = services.clone();
-            widgets::back_button("online-liked-back", p, move |_, _, cx| {
-                services.go_back(cx)
-            })
-            .into_any_element()
+            widgets::back_button("online-liked-back", p, move |_, _, cx| services.go_back(cx))
+                .into_any_element()
         };
         let refresh = {
             let services = services.clone();
@@ -1048,7 +1021,11 @@ impl OnlinePage {
             )
         };
         let cover_lookup: CoverLookup = {
-            let covers = self.services.artwork.read(cx).covers_for(&self.liked_tracks);
+            let covers = self
+                .services
+                .artwork
+                .read(cx)
+                .covers_for(&self.liked_tracks);
             Rc::new(move |track| covers.get(&track.id).cloned())
         };
         let hero_artwork = self
@@ -1089,13 +1066,10 @@ impl OnlinePage {
                     .into_any_element(),
             ),
             vec![
-                dtk_gpui::widgets::PushButton::suggest(
-                    "online-liked-play",
-                    tr("Play", "播放"),
-                )
-                .disabled(self.liked_tracks.is_empty())
-                .on_click(play_all)
-                .into_any_element(),
+                dtk_gpui::widgets::PushButton::suggest("online-liked-play", tr("Play", "播放"))
+                    .disabled(self.liked_tracks.is_empty())
+                    .on_click(play_all)
+                    .into_any_element(),
                 widgets::text_button(
                     "online-liked-shuffle",
                     tr("Shuffle", "随机播放"),
@@ -1109,15 +1083,15 @@ impl OnlinePage {
         );
 
         let body: AnyElement = if self.loading && self.liked_tracks.is_empty() {
-            widgets::empty_state(p, IconName::Heart, tr("Loading…", "正在加载…"))
-                .into_any_element()
+            widgets::empty_state(p, IconName::Heart, tr("Loading…", "正在加载…")).into_any_element()
         } else if let Some(error) = &self.error {
             widgets::empty_state(p, IconName::TriangleAlert, error.clone()).into_any_element()
         } else if self.liked_tracks.is_empty() {
-            widgets::empty_state(p, IconName::Heart, tr(
-                "No liked songs on NetEase",
-                "网易云音乐中还没有喜欢的歌曲",
-            ))
+            widgets::empty_state(
+                p,
+                IconName::Heart,
+                tr("No liked songs on NetEase", "网易云音乐中还没有喜欢的歌曲"),
+            )
             .into_any_element()
         } else {
             TrackTable::new(

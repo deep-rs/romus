@@ -1,7 +1,7 @@
 use std::{collections::HashMap, path::PathBuf};
 
-use gpui_kit::Task;
 use crate::runtime::Tokio;
+use gpui_kit::Task;
 
 use crate::services::api::{PlaylistResponse, PlaylistSort, PlaylistsApi};
 

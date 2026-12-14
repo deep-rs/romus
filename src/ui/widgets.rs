@@ -234,13 +234,7 @@ pub fn detail_header_with_meta(
                     .flex()
                     .flex_col()
                     .justify_end()
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(10.))
-                            .children(actions),
-                    ),
+                    .child(div().flex().items_center().gap(px(10.)).children(actions)),
             )
         });
 
@@ -252,30 +246,23 @@ pub fn detail_header_with_meta(
         .overflow_hidden()
         .when_some(artwork, |band, artwork| {
             band.child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .child(
-                        img(ImageSource::Image(artwork))
-                            .size_full()
-                            .object_fit(ObjectFit::Cover)
-                            .opacity(0.32),
-                    ),
+                div().absolute().inset_0().child(
+                    img(ImageSource::Image(artwork))
+                        .size_full()
+                        .object_fit(ObjectFit::Cover)
+                        .opacity(0.32),
+                ),
             )
-            .child(
-                div().absolute().inset_0().bg(linear_gradient(
-                    180.,
-                    linear_color_stop(scrim(0.06), 0.),
-                    linear_color_stop(scrim(0.96), 1.),
-                )),
-            )
-            .child(
-                div().absolute().inset_0().bg(linear_gradient(
-                    90.,
-                    linear_color_stop(scrim(0.55), 0.),
-                    linear_color_stop(scrim(0.0), 0.72),
-                )),
-            )
+            .child(div().absolute().inset_0().bg(linear_gradient(
+                180.,
+                linear_color_stop(scrim(0.06), 0.),
+                linear_color_stop(scrim(0.96), 1.),
+            )))
+            .child(div().absolute().inset_0().bg(linear_gradient(
+                90.,
+                linear_color_stop(scrim(0.55), 0.),
+                linear_color_stop(scrim(0.0), 0.72),
+            )))
         })
         .child(row)
 }
@@ -368,20 +355,15 @@ pub fn dropdown_button(
         .child(icons::icon(icon, 15., theme::muted(p)))
         .child(label.into())
         .child(icons::icon(IconName::ChevronDown, 13., theme::muted(p)))
-        .child(
-            div().absolute().inset_0().child(canvas(
-                move |bounds, _, _| {
-                    // The absolute wrapper reports the row's width but a zero
-                    // height, so the fixed 32 px button height completes the
-                    // bottom-right anchor.
-                    paint_anchor.set(Some(Point::new(
-                        bounds.right(),
-                        bounds.origin.y + px(32.),
-                    )));
-                },
-                |_, _, _, _| {},
-            )),
-        )
+        .child(div().absolute().inset_0().child(canvas(
+            move |bounds, _, _| {
+                // The absolute wrapper reports the row's width but a zero
+                // height, so the fixed 32 px button height completes the
+                // bottom-right anchor.
+                paint_anchor.set(Some(Point::new(bounds.right(), bounds.origin.y + px(32.))));
+            },
+            |_, _, _, _| {},
+        )))
 }
 
 pub fn section_title(p: &Palette, label: impl Into<SharedString>) -> Div {

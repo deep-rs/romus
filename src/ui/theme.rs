@@ -66,13 +66,7 @@ pub fn warning(p: &Palette) -> Hsla {
 /// A translucent foreground overlay used for separators and hover washes.
 pub fn overlay(p: &Palette, alpha: f64) -> Hsla {
     let text = p.text();
-    DtkColor::rgba(
-        text.r,
-        text.g,
-        text.b,
-        (text.a * alpha).clamp(0.0, 1.0),
-    )
-    .to_hsla()
+    DtkColor::rgba(text.r, text.g, text.b, (text.a * alpha).clamp(0.0, 1.0)).to_hsla()
 }
 
 pub fn separator(p: &Palette) -> Hsla {

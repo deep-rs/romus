@@ -4,8 +4,8 @@ use std::{collections::HashSet, rc::Rc, sync::Arc};
 
 use dtk_gpui::theme::Palette;
 use gpui_kit::{
-    App, ClickEvent, Div, Image, IntoElement, MouseButton, Pixels, Point, SharedString, Window, div,
-    prelude::*, px,
+    App, ClickEvent, Div, Image, IntoElement, MouseButton, Pixels, Point, SharedString, Window,
+    div, prelude::*, px,
 };
 
 use crate::{
@@ -277,10 +277,7 @@ impl<'a> TrackTable<'a> {
         let mut list = div().w_full().flex().flex_col();
         list = list.child(header(p, self.columns));
         for (index, track) in self.tracks.iter().enumerate() {
-            let cover = self
-                .cover
-                .as_ref()
-                .and_then(|lookup| lookup(track));
+            let cover = self.cover.as_ref().and_then(|lookup| lookup(track));
             list = list.child(row(
                 index,
                 track,
@@ -427,12 +424,12 @@ fn row(
             )
         })
         .when(columns.cover, |row| {
-            row.child(
-                div()
-                    .w(px(42.))
-                    .flex_shrink_0()
-                    .child(super::cover::cover(cover.as_ref(), 30., 4., p)),
-            )
+            row.child(div().w(px(42.)).flex_shrink_0().child(super::cover::cover(
+                cover.as_ref(),
+                30.,
+                4.,
+                p,
+            )))
         })
         .child(
             div()

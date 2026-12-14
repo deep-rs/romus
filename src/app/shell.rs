@@ -611,24 +611,37 @@ impl Shell {
             self.mini_window = None;
         }
         self.main_bounds = window.window_bounds();
+        // The mini player opens through a task; visibility flips only once
+        // its window is up, so the main window survives failures.
+        let main_handle = window.window_handle();
         let shell = cx.entity();
-        match crate::app::mini_player::open(shell, self.playback.clone(), window, cx) {
-            Ok(handle) => {
-                self.mini_window = Some(handle);
-                self.volume_open = false;
-                self.menu_open = false;
-                self.menu_submenu = None;
-                // The main window and the mini player are mutually exclusive.
-                window.remove_window();
+        let opening =
+            crate::app::mini_player::open(shell.clone(), self.playback.clone(), window, cx);
+        cx.spawn(async move |_, cx| {
+            match opening.await {
+                Ok(handle) => {
+                    shell.update(cx, |shell, cx| {
+                        shell.mini_window = Some(handle);
+                        shell.volume_open = false;
+                        shell.menu_open = false;
+                        shell.menu_submenu = None;
+                        cx.notify();
+                    });
+                    // The main window and the mini player are mutually exclusive.
+                    let _ = main_handle.update(cx, |_, window, _| window.remove_window());
+                }
+                Err(error) => {
+                    log::error!("unable to open the mini player: {error:#}");
+                    cx.update(|cx| {
+                        feedback::error(
+                            tr("Unable to open the mini player", "无法打开迷你播放器"),
+                            cx,
+                        );
+                    });
+                }
             }
-            Err(error) => {
-                log::error!("unable to open the mini player: {error:#}");
-                feedback::error(
-                    tr("Unable to open the mini player", "无法打开迷你播放器"),
-                    cx,
-                );
-            }
-        }
+        })
+        .detach();
     }
 
     fn render_volume_popover(&self, _window: &Window, cx: &mut Context<Self>) -> AnyElement {
@@ -1673,13 +1686,7 @@ impl Shell {
         let vu = if playing && window.is_window_active() && !cx.reduce_motion() {
             let clock = self.classic_vu_clock.clone();
             crate::app::player_area::stereo_vu_element(
-                0.,
-                true,
-                vu_height,
-                vu_bottom,
-                vu_top,
-                vu_label,
-                false,
+                0., true, vu_height, vu_bottom, vu_top, vu_label, false,
             )
             .with_animation(
                 "classic-vu",
@@ -1700,13 +1707,7 @@ impl Shell {
             .into_any_element()
         } else {
             crate::app::player_area::stereo_vu_element(
-                2.4,
-                playing,
-                vu_height,
-                vu_bottom,
-                vu_top,
-                vu_label,
-                false,
+                2.4, playing, vu_height, vu_bottom, vu_top, vu_label, false,
             )
             .into_any_element()
         };
@@ -2150,8 +2151,7 @@ impl Render for Shell {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|shell, event: &MouseDownEvent, _, cx| {
-                    shell.player_resize =
-                        Some((f32::from(event.position.y), shell.player_height));
+                    shell.player_resize = Some((f32::from(event.position.y), shell.player_height));
                     shell
                         .player_area
                         .update(cx, |area, _| area.set_resizing(true));

@@ -2,9 +2,7 @@
 //! highlighted. Synced lines seek on click.
 
 use dtk_gpui::theme::Palette;
-use gpui_kit::{
-    AnyElement, Entity, IntoElement, ParentElement, Styled, div, prelude::*, px,
-};
+use gpui_kit::{AnyElement, Entity, IntoElement, ParentElement, Styled, div, prelude::*, px};
 
 use crate::{
     domain::PlaybackState,
@@ -54,14 +52,10 @@ pub fn render(
                     .flex()
                     .flex_col()
                     .gap(px(2.))
-                    .when(selected, |row| {
-                        row.bg(crate::ui::theme::overlay(p, 0.06))
-                    })
+                    .when(selected, |row| row.bg(crate::ui::theme::overlay(p, 0.06)))
                     .when_some(start, |row, start| {
                         row.cursor_pointer().on_click(move |_, _, cx| {
-                            playback.update(cx, |playback, cx| {
-                                playback.seek_to(start, cx)
-                            });
+                            playback.update(cx, |playback, cx| playback.seek_to(start, cx));
                         })
                     })
                     .child(

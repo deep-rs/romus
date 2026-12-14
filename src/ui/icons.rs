@@ -50,4 +50,3 @@ pub fn logo(size: f32) -> AnyElement {
         ))
         .into_any_element()
 }
-

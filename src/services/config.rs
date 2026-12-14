@@ -576,9 +576,7 @@ impl ClientConfig {
         if !self.player_height.is_finite()
             || !(MIN_PLAYER_HEIGHT..=MAX_PLAYER_HEIGHT).contains(&self.player_height)
         {
-            bail!(
-                "player_height must be between {MIN_PLAYER_HEIGHT} and {MAX_PLAYER_HEIGHT}"
-            );
+            bail!("player_height must be between {MIN_PLAYER_HEIGHT} and {MAX_PLAYER_HEIGHT}");
         }
         if let Some(width) = self.window.width
             && (!width.is_finite() || width <= 0.0)
@@ -643,10 +641,8 @@ mod tests {
 
     #[test]
     fn player_appearance_config_round_trips() {
-        let config: ClientConfig = toml::from_str(
-            "player_background = false\nplayer_accent = \"magenta\"\n",
-        )
-        .unwrap();
+        let config: ClientConfig =
+            toml::from_str("player_background = false\nplayer_accent = \"magenta\"\n").unwrap();
         assert!(!config.player_background);
         assert_eq!(config.player_accent, PlayerAccent::Magenta);
         assert_eq!(config.player_accent.rgb(), Some(0xe94fd0));

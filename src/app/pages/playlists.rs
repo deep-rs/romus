@@ -79,7 +79,8 @@ impl PlaylistsPage {
             }
         })
         .detach();
-        cx.observe(&services.artwork, |_, _, cx| cx.notify()).detach();
+        cx.observe(&services.artwork, |_, _, cx| cx.notify())
+            .detach();
         Self {
             services,
             filter_input,
@@ -175,8 +176,11 @@ impl PlaylistsPage {
                             .map(|item| item.track.clone())
                             .collect::<Vec<_>>();
                         if let Some((content_type, bytes)) = cover
-                            && let Some(image) =
-                                crate::ui::cover::from_bytes(bytes, &content_type, &detail.playlist.id)
+                            && let Some(image) = crate::ui::cover::from_bytes(
+                                bytes,
+                                &content_type,
+                                &detail.playlist.id,
+                            )
                         {
                             page.cover = Some(image);
                         }
@@ -280,11 +284,7 @@ impl Render for PlaylistsPage {
 }
 
 impl PlaylistsPage {
-    fn render_list(
-        &self,
-        p: &dtk_gpui::theme::Palette,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
+    fn render_list(&self, p: &dtk_gpui::theme::Palette, cx: &mut Context<Self>) -> AnyElement {
         let services = self.services.clone();
         let playlists = self.services.playlists.read(cx).playlists().to_vec();
         let cards = playlists
@@ -312,9 +312,9 @@ impl PlaylistsPage {
                     .hover(move |card| card.bg(hover))
                     .on_click(move |_, _, cx| {
                         services.navigate(
-                            Page::PlayLists(crate::domain::PlayList::Custom(
-                                SharedString::from(id.clone()),
-                            )),
+                            Page::PlayLists(crate::domain::PlayList::Custom(SharedString::from(
+                                id.clone(),
+                            ))),
                             cx,
                         );
                     })
@@ -403,10 +403,7 @@ impl PlaylistsPage {
                                     .flex_col()
                                     .gap(px(6.))
                                     .child(widgets::page_title(p, strings::playlists()))
-                                    .child(widgets::page_subtitle(
-                                        p,
-                                        strings::all_playlists(),
-                                    )),
+                                    .child(widgets::page_subtitle(p, strings::all_playlists())),
                             )
                             .child(widgets::text_button(
                                 "playlists-create-top",
@@ -422,11 +419,7 @@ impl PlaylistsPage {
             .into_any_element()
     }
 
-    fn render_detail(
-        &self,
-        p: &dtk_gpui::theme::Palette,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
+    fn render_detail(&self, p: &dtk_gpui::theme::Palette, cx: &mut Context<Self>) -> AnyElement {
         let back = {
             let services = self.services.clone();
             widgets::back_button("playlist-back", p, move |_, _, cx| services.go_back(cx))
@@ -484,14 +477,13 @@ impl PlaylistsPage {
             }
         };
 
-        let mode_button =
-            crate::ui::play_controls::play_mode_button(
-                "playlist-play-mode",
-                &playback,
-                self.shuffle_mode,
-                p,
-            )
-            .into_any_element();
+        let mode_button = crate::ui::play_controls::play_mode_button(
+            "playlist-play-mode",
+            &playback,
+            self.shuffle_mode,
+            p,
+        )
+        .into_any_element();
 
         let columns_button = {
             let page = cx.entity().downgrade();
@@ -566,10 +558,7 @@ impl PlaylistsPage {
                     tr("This playlist is empty", "这个播放列表还是空的"),
                 )
             } else {
-                (
-                    IconName::Search,
-                    tr("No matching tracks", "没有匹配的曲目"),
-                )
+                (IconName::Search, tr("No matching tracks", "没有匹配的曲目"))
             };
             widgets::empty_state(p, icon, label).into_any_element()
         } else {
