@@ -83,7 +83,7 @@ sudo apt install ../romus_*.deb
 DEB_BUILD_OPTIONS=nostrip dpkg-buildpackage -us -uc -b -d
 ```
 
-### Android 演示
+### Android
 
 `apps/android` 是独立的 Cargo 包，提供移动端布局的演示与 Android 构建配置，构建和预览方式见 [apps/android/README.md](apps/android/README.md)。
 

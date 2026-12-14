@@ -83,9 +83,9 @@ Add `-d` when Rust comes from rustup and the distro `cargo` / `rustc` packages a
 DEB_BUILD_OPTIONS=nostrip dpkg-buildpackage -us -uc -b -d
 ```
 
-### Android demo
+### Android
 
-`apps/android` is a standalone Cargo package with the mobile layout demo and Android build configuration. See [apps/android/README.md](apps/android/README.md) for build and preview instructions.
+`apps/android` is a standalone Cargo package with the mobile layout and Android build configuration. See [apps/android/README.md](apps/android/README.md) for build and preview instructions.
 
 ### Dependencies
 

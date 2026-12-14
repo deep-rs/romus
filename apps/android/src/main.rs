@@ -18,11 +18,11 @@ fn main() {
                     size(px(392.), px(852.)),
                     cx,
                 ))),
-                app_id: Some("dev.romus.demo".to_owned()),
+                app_id: Some("dev.romus".to_owned()),
                 ..Default::default()
             };
             cx.open_window(options, |window, cx| {
-                window.set_window_title("Romus demo");
+                window.set_window_title("Romus");
                 let view = cx.new(MobileApp::new);
                 window.on_system_back(
                     cx,
@@ -30,6 +30,6 @@ fn main() {
                 );
                 view
             })
-            .expect("failed to open Romus demo");
+            .expect("failed to open Romus");
         });
 }

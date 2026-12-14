@@ -28,8 +28,8 @@ impl MobileApp {
             return;
         }
         let request = cx.system_media_session(MediaSessionOptions {
-            app_id: "dev.romus.demo".into(),
-            app_name: "Romus demo".into(),
+            app_id: "dev.romus".into(),
+            app_name: "Romus".into(),
         });
         self.system_media.connect = Some(cx.spawn(async move |this, cx| {
             let result = request.await;

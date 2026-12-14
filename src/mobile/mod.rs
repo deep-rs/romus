@@ -171,7 +171,7 @@ impl MobileApp {
                 }
             }),
         ];
-        let io = cx.file_system("dev.romus.demo");
+        let io = cx.file_system("dev.romus");
         cx.spawn(async move |this, cx| {
             let result: anyhow::Result<Library> = async {
                 let location = io?.location(gpui::gpui_io::SystemLocation::AppData).await?;

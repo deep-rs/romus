@@ -1,4 +1,4 @@
-# Romus demo for Android
+# Romus for Android
 
 ## Build
 
@@ -34,7 +34,7 @@ files under `target/` are managed by GPUiForge; update the configuration and run
 
 ## Desktop preview
 
-The Android demo is a standalone Cargo package, so run it from this directory:
+The Android app is a standalone Cargo package, so run it from this directory:
 
 ```bash
 cargo run -p romus-android

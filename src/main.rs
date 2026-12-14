@@ -92,10 +92,10 @@ fn configure_process() {
 
 #[cfg(target_os = "linux")]
 fn configure_audio_identity() {
-    const PROPERTIES: &str = r#"application.name = "Romus demo"
+    const PROPERTIES: &str = r#"application.name = "Romus"
 application.id = "romus"
 application.icon-name = "multimedia-player"
-node.description = "Romus demo"
+node.description = "Romus"
 media.name = "Music"
 media.role = "Music""#;
 

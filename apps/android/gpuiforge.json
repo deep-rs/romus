@@ -1,7 +1,7 @@
 {
   "$schema": "./gpuiforge.schema.json",
   "app": {
-    "name": "Romus demo"
+    "name": "Romus"
   },
   "platforms": {
     "android": {
@@ -9,7 +9,7 @@
         "arm64-v8a",
         "x86_64"
       ],
-      "application-id": "dev.romus.demo",
+      "application-id": "dev.romus",
       "build": [
         {
           "args": [
