@@ -1,5 +1,5 @@
 use gpui::{AppContext, Bounds, WindowBounds, WindowOptions, px, size};
-use gpui_apple_music_demo::{mobile::MobileApp, resources::assets::AppAssets};
+use romus::{mobile::MobileApp, resources::assets::AppAssets};
 
 #[gpui_platform::main(android_log_level = log::LevelFilter::Info)]
 fn main() {

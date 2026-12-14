@@ -2167,8 +2167,8 @@ impl Shell {
                 "A local and online music player built with GPUI and the DTK widget library.",
                 "基于 GPUI 与 DTK 控件库的本地/在线音乐播放器。",
             ))
-            .website_name("github.com/re2zero/romus")
-            .website_link("https://github.com/re2zero/romus")
+            .website_name("github.com/deep-rs/romus")
+            .website_link("https://github.com/deep-rs/romus")
             .license(tr(
                 "This program is released under the MIT license.",
                 "本程序遵循 MIT 许可协议发布。",

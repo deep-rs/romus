@@ -1,5 +1,5 @@
 [package]
-name = "gpui-apple-music-demo"
+name = "romus"
 version = "0.3.6"
 edition = "2024"
 license = "MIT"

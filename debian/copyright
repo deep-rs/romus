@@ -1,7 +1,7 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: romus
-Source: https://github.com/re2zero/romus
+Source: https://github.com/deep-rs/romus
 
 Files: *
-Copyright: 2026 cradiy
+Copyright: 2026 sumdoll
 License: MIT

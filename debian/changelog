@@ -5,7 +5,7 @@ romus (0.3.6) unstable; urgency=medium
   * Adapt window creation to the new async open API; the toolchain is
     pinned to Rust 1.100 via rust-toolchain.toml.
 
- -- re2zero <yangwu@uniontech.com>  Mon, 14 Dec 2026 14:15:40 +0800
+ -- sumdoll <sumdoll@163.com>  Mon, 14 Dec 2026 14:15:40 +0800
 
 romus (0.3.5) unstable; urgency=medium
 
@@ -17,7 +17,7 @@ romus (0.3.5) unstable; urgency=medium
     toggle and accent colours (blue, cyan, magenta, amber, green, rose)
     shared by the main and mini players.
 
- -- re2zero <yangwu@uniontech.com>  Sat, 05 Dec 2026 14:39:56 +0800
+ -- sumdoll <sumdoll@163.com>  Sat, 05 Dec 2026 14:39:56 +0800
 
 romus (0.3.4) unstable; urgency=medium
 
@@ -35,7 +35,7 @@ romus (0.3.4) unstable; urgency=medium
   * Move a freshly mapped window to the requested origin, since X11 window
     managers ignore the position given at creation time.
 
- -- re2zero <yangwu@uniontech.com>  Thu, 03 Dec 2026 14:25:00 +0800
+ -- sumdoll <sumdoll@163.com>  Thu, 03 Dec 2026 14:25:00 +0800
 
 romus (0.3.3) unstable; urgency=medium
 
@@ -48,7 +48,7 @@ romus (0.3.3) unstable; urgency=medium
   * Re-run the search when Enter is pressed again, even when the query
     text did not change.
 
- -- re2zero <yangwu@uniontech.com>  Thu, 03 Dec 2026 13:20:00 +0800
+ -- sumdoll <sumdoll@163.com>  Thu, 03 Dec 2026 13:20:00 +0800
 
 romus (0.3.2) unstable; urgency=medium
 
@@ -59,7 +59,7 @@ romus (0.3.2) unstable; urgency=medium
   * Create playlists with an automatic "播放列表N" / "Playlist N" name when
     the name field is left empty, incrementing N from existing names.
 
- -- re2zero <yangwu@uniontech.com>  Thu, 03 Dec 2026 12:30:00 +0800
+ -- sumdoll <sumdoll@163.com>  Thu, 03 Dec 2026 12:30:00 +0800
 
 romus (0.3.1) unstable; urgency=medium
 
@@ -78,7 +78,7 @@ romus (0.3.1) unstable; urgency=medium
     `[mini_player] opacity`.
   * Remove the separate expand button from the mini player transport.
 
- -- re2zero <yangwu@uniontech.com>  Wed, 02 Dec 2026 17:10:00 +0800
+ -- sumdoll <sumdoll@163.com>  Wed, 02 Dec 2026 17:10:00 +0800
 
 romus (0.3.0) unstable; urgency=medium
 
@@ -100,7 +100,7 @@ romus (0.3.0) unstable; urgency=medium
   * Add the `[online] quality` and `[playback] resume_session` config
     options.
 
- -- re2zero <yangwu@uniontech.com>  Wed, 02 Dec 2026 15:45:00 +0800
+ -- sumdoll <sumdoll@163.com>  Wed, 02 Dec 2026 15:45:00 +0800
 
 romus (0.2.0) unstable; urgency=medium
 
@@ -157,4 +157,4 @@ romus (0.2.0) unstable; urgency=medium
   * Declare the native X11, Wayland, ALSA, font, and graphics build
     dependencies, and add localized desktop entry keywords.
 
- -- re2zero <yangwu@uniontech.com>  Wed, 11 Nov 2026 10:07:31 +0800
+ -- sumdoll <sumdoll@163.com>  Wed, 11 Nov 2026 10:07:31 +0800

@@ -1,7 +1,7 @@
 Source: romus
 Section: sound
 Priority: optional
-Maintainer: re2zero <yangwu@uniontech.com>
+Maintainer: sumdoll <sumdoll@163.com>
 Build-Depends: debhelper-compat (= 13),
  cargo,
  rustc,
@@ -16,7 +16,7 @@ Build-Depends: debhelper-compat (= 13),
  libxkbcommon-dev,
  libxkbcommon-x11-dev
 Standards-Version: 4.6.0
-Homepage: https://github.com/re2zero/romus
+Homepage: https://github.com/deep-rs/romus
 Rules-Requires-Root: no
 
 Package: romus

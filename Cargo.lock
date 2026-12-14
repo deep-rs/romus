@@ -2286,48 +2286,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "gpui-apple-music-demo"
-version = "0.3.6"
-dependencies = [
- "aes",
- "aes-gcm",
- "anyhow",
- "async-channel",
- "base64 0.22.1",
- "cpal",
- "dirs 7.0.0",
- "dtk-gpui",
- "flate2",
- "flexi_logger",
- "gpui-kit",
- "hmac",
- "image",
- "libc",
- "log",
- "md-5",
- "num-bigint",
- "qrcode",
- "rand 0.8.8",
- "raw-window-handle",
- "reqwest",
- "rust-embed",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "symphonia",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "toml 1.2.3+spec-1.1.0",
- "toml_edit 0.25.21+spec-1.1.0",
- "uuid",
- "x11rb",
- "x25519-dalek",
- "xcb",
- "zbus 5.19.0",
-]
-
-[[package]]
 name = "gpui-base"
 version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6264,6 +6222,48 @@ dependencies = [
  "libc",
  "untrusted",
  "windows-sys 0.52.0",
+]
+
+[[package]]
+name = "romus"
+version = "0.3.6"
+dependencies = [
+ "aes",
+ "aes-gcm",
+ "anyhow",
+ "async-channel",
+ "base64 0.22.1",
+ "cpal",
+ "dirs 7.0.0",
+ "dtk-gpui",
+ "flate2",
+ "flexi_logger",
+ "gpui-kit",
+ "hmac",
+ "image",
+ "libc",
+ "log",
+ "md-5",
+ "num-bigint",
+ "qrcode",
+ "rand 0.8.8",
+ "raw-window-handle",
+ "reqwest",
+ "rust-embed",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "symphonia",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "toml 1.2.3+spec-1.1.0",
+ "toml_edit 0.25.21+spec-1.1.0",
+ "uuid",
+ "x11rb",
+ "x25519-dalek",
+ "xcb",
+ "zbus 5.19.0",
 ]
 
 [[package]]

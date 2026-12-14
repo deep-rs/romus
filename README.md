@@ -200,4 +200,10 @@ Audio playback and the async runtime live in this repository (`src/audio` using 
 
 本项目采用 [MIT License](LICENSE)。
 
+### 来源与致谢 / Provenance
+
+本项目源自 [cradiy/gpui-apple-music-demo](https://github.com/cradiy/gpui-apple-music-demo)，感谢 cradiy 的贡献。
+
+Romus originated from [cradiy/gpui-apple-music-demo](https://github.com/cradiy/gpui-apple-music-demo). Thanks to cradiy for the groundwork.
+
 This project is available under the [MIT License](LICENSE).

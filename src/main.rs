@@ -2,7 +2,7 @@ use flexi_logger::{
     Cleanup, Criterion, Duplicate, FileSpec, Logger, Naming, colored_detailed_format,
     detailed_format,
 };
-use gpui_apple_music_demo::{
+use romus::{
     app::{MusicApp, ThemeMode, main_window_options, restored_main_window_bounds},
     resources::assets::AppAssets,
     services::config::LoadedClientConfig,
@@ -14,7 +14,7 @@ use std::{fs, process::ExitCode};
 fn main() -> ExitCode {
     #[cfg(target_os = "linux")]
     configure_process();
-    gpui_apple_music_demo::runtime::init();
+    romus::runtime::init();
 
     let loaded_config = match LoadedClientConfig::load_default() {
         Ok(config) => config,
@@ -27,7 +27,7 @@ fn main() -> ExitCode {
         eprintln!("Unable to initialize Romus logging: {error:#}");
         return ExitCode::FAILURE;
     }
-    gpui_apple_music_demo::i18n::set_language(loaded_config.config.language.resolve());
+    romus::i18n::set_language(loaded_config.config.language.resolve());
     log::info!(
         "loaded local player config from {}",
         loaded_config.path.display()
@@ -55,8 +55,8 @@ fn main() -> ExitCode {
             dtk_gpui::icons::DtkIconState::init(cx);
             cx.set_global(loaded_config.clone());
             cx.set_global(session_store.clone());
-            gpui_apple_music_demo::ui::feedback::init(cx);
-            gpui_apple_music_demo::ui::menu::init(cx);
+            romus::ui::feedback::init(cx);
+            romus::ui::menu::init(cx);
 
             let bounds = restored_main_window_bounds(&loaded_config, cx);
             let opening = cx.open_window(main_window_options(bounds), move |window, cx| {
@@ -69,11 +69,7 @@ fn main() -> ExitCode {
                     && let Ok(scale_factor) =
                         handle.update(cx, |_, window, _| window.scale_factor())
                 {
-                    gpui_apple_music_demo::platform::ensure_window_origin(
-                        "Romus",
-                        windowed,
-                        scale_factor,
-                    );
+                    romus::platform::ensure_window_origin("Romus", windowed, scale_factor);
                 }
             })
             .detach();

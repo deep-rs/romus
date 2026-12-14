@@ -12,5 +12,5 @@ publish = false
 [dependencies]
 gpui = { git = "https://github.com/cradiy/gpui-fusion.git", rev = "d6c84124af8775db003b17c6393c3e38e1097ac5" }
 gpui_platform = { git = "https://github.com/cradiy/gpui-fusion.git", rev = "d6c84124af8775db003b17c6393c3e38e1097ac5" }
-gpui-apple-music-demo = { path = "../.." }
+romus = { path = "../.." }
 log = "0.4"
